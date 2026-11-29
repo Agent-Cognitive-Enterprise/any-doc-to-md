@@ -203,13 +203,17 @@ def test_side_navigation_is_audited_without_removing_body_labels(tmp_path):
 def test_release_version_and_changelog_are_consistent():
     root = Path(__file__).resolve().parents[1]
     project = tomllib.loads((root / "pyproject.toml").read_text())
-    assert project["project"]["version"] == "0.3.0"
     changelog = (root / "CHANGELOG.md").read_text()
+    latest_release = next(
+        line for line in changelog.splitlines()
+        if line.startswith("## ") and line != "## Unreleased"
+    )
+    assert latest_release.startswith(f'## {project["project"]["version"]} ')
     assert "## 0.2.0" not in changelog
     assert "## 0.2.1" not in changelog
     assert "## 0.3.0" in changelog
     assert "## 0.1.4" not in changelog
-    latest = changelog.split("## 0.3.0", 1)[1].split("## 0.1.3", 1)[0]
-    assert "### Added" in latest
-    assert "### Changed" in latest
-    assert "### Fixed" in latest
+    preservation_release = changelog.split("## 0.3.0", 1)[1].split("## 0.1.3", 1)[0]
+    assert "### Added" in preservation_release
+    assert "### Changed" in preservation_release
+    assert "### Fixed" in preservation_release

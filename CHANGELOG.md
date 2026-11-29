@@ -8,6 +8,14 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 _(nothing yet)_
 
+## 0.3.1 — 2026-11-29
+
+### Changed
+
+- Include the scientific extraction investigation, reproduction guide and
+  proposed remediation plan. This documentation update does not change
+  conversion behavior or add a strict image exclusion option.
+
 ## 0.3.0 — 2026-11-18
 
 ### Added

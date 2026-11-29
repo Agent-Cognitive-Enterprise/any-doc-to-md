@@ -1,10 +1,17 @@
 # HANDOFF
 
 ## Current objective
-Review the uncommitted 0.3.0 peer-section boundaries and text-integrity correction with parent PRAI.
-No publication, commit or push.
+Review the scientific extraction remediation proposal here in PRAI's
+ADTM submodule. No remediation implementation, publication, commit or push.
 
 ## Completed in this session
+- Imported the standalone scientific investigation, reproduction guide
+  and progress record. Package patch version 0.3.1 records the docs
+  transfer; the standalone table implementation was not copied.
+- Verified 665 submodule tests and an offline 0.3.1 wheel quickstart.
+
+Prior preservation work on the pinned 0.3.0 baseline:
+
 - Numbered families now nest below a recurring intermediate parent (Part >
   Chapter > "Exercise N:"); one-off covers and diagram letters never qualify.
   Four-tier PDF regression + cover/diagram guard; full suite 665 passed (5.90 s).
@@ -44,7 +51,9 @@ No publication, commit or push.
   Skills/Glossary no longer inherit Module 5. 473 corruption warnings persist.
 
 ## Current status
-Uncommitted module source/tests/docs are intended. Parent signed releases and
+The scientific investigation records are intended Git files. Baseline
+converter code is unchanged. The standalone branch's evidence is not
+qualification of this submodule. Parent signed releases and
 original PDFs untouched. This does NOT establish complete original PDF
 extraction, pixel/layout equivalence, or new-pack client/device certification.
 Furniture detection remains a heuristic; every removal must be inspected before
@@ -53,12 +62,16 @@ release, especially repeated real headings near margins. Prior empty-audit
 Previous 0.1.4 and 7777-chunk records are superseded, not release evidence.
 
 ## Next step
-Owner review of parent integration; all-pack rebuild and client proofs remain
+Owner review of the scientific plan before beginning remediation in this
+submodule. Owner review of prior parent integration; all-pack rebuild and client proofs remain
 with PRAI. Owner decision pending: whether to lift the three-level typography
 map cap (fourth heading size currently shares level 3 when no numbered family is
 promoted); it changes default output for many PDFs. Do not publish, commit or push.
 
 ## Important files
+- docs/specs/scientific-extraction-integrity.md
+- docs/specs/scientific-extraction-reproduction.md
+- docs/progress/20261129.md
 - CHANGELOG.md
 - pyproject.toml
 - src/anydoc2md/format_converters/_pdf_page_furniture.py
@@ -73,4 +86,4 @@ or binary fixture added; tests generate tiny PDFs. Parent logs and rebuilt
 packs remain ignored under its .ui-tester folder.
 
 ## Last updated
-2026-11-18 06:10 UTC
+2026-11-29 09:13 UTC
