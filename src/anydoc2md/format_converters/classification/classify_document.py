@@ -19,6 +19,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from anydoc2md.format_converters._pdf_paint import RASTER_PAINT
+
 # ---------------------------------------------------------------------------
 # Thresholds (exposed as module constants so callers can override)
 # ---------------------------------------------------------------------------
@@ -57,14 +59,18 @@ class DocumentTraits:
     file_type: str          # "pdf" | "docx" | "html" | "txt" | "unknown"
     page_count: int         # 0 for non-paginated formats
     image_count: int        # estimated unique image count
-    table_count: int        # estimated table count
+    table_count: int | None  # estimated table count; None when deliberately unassessed
     word_count: int         # approximate total word count
     is_scanned: bool        # negligible text + images present → likely OCR needed
     is_image_heavy: bool    # many images relative to pages
-    is_table_heavy: bool    # many structured tables
+    is_table_heavy: bool | None  # many structured tables, or None when unassessed
     is_multi_column: bool   # two-or-more column layout
     is_text_only: bool      # no images found
     has_math: bool          # math notation detected in extracted text
+
+    @property
+    def table_count_label(self) -> str:
+        return "not assessed" if self.table_count is None else str(self.table_count)
 
     def to_dict(self) -> dict:
         return {
@@ -82,11 +88,11 @@ class DocumentTraits:
         }
 
 
-def _unknown_traits(file_type: str = "unknown") -> DocumentTraits:
+def _unknown_traits(file_type: str = "unknown", *, omit_images: bool = False) -> DocumentTraits:
     return DocumentTraits(
-        file_type=file_type, page_count=0, image_count=0, table_count=0,
+        file_type=file_type, page_count=0, image_count=0, table_count=None if omit_images else 0,
         word_count=0, is_scanned=False, is_image_heavy=False,
-        is_table_heavy=False, is_multi_column=False,
+        is_table_heavy=None if omit_images else False, is_multi_column=False,
         is_text_only=True, has_math=False,
     )
 
@@ -143,32 +149,35 @@ def _pdf_table_scan_indexes(page_count: int) -> set[int]:
     }
 
 
-def _classify_pdf(path: Path) -> DocumentTraits:
+def _classify_pdf(path: Path, *, omit_images: bool = False) -> DocumentTraits:
     try:
         import fitz
     except ImportError:
-        return _unknown_traits("pdf")
+        return _unknown_traits("pdf", omit_images=omit_images)
 
     try:
         doc = fitz.open(str(path))
     except Exception:
-        return _unknown_traits("pdf")
+        return _unknown_traits("pdf", omit_images=omit_images)
 
     import hashlib
 
     page_count = len(doc)
     seen_hashes: set[str] = set()
+    raster_placements = 0
     total_words = 0
     table_count = 0
     full_text_parts: list[str] = []
     multi_col_pages = 0
-    table_scan_indexes = _pdf_table_scan_indexes(page_count)
+    table_scan_indexes = set() if omit_images else _pdf_table_scan_indexes(page_count)
     if table_scan_indexes:
         _suppress_pymupdf_layout_recommendation(fitz)
 
     for page_index, page in enumerate(doc):
+        if omit_images:
+            raster_placements += sum(kind in RASTER_PAINT for kind, _ in page.get_bboxlog())
         # Images (deduplicated by hash)
-        for ref in page.get_images(full=True):
+        for ref in () if omit_images else page.get_images(full=True):
             try:
                 base = doc.extract_image(ref[0])
                 h = hashlib.sha256(base.get("image", b"")).hexdigest()[:16]
@@ -196,7 +205,7 @@ def _classify_pdf(path: Path) -> DocumentTraits:
     doc.close()
 
     full_text = "\n".join(full_text_parts)
-    image_count = len(seen_hashes)
+    image_count = raster_placements if omit_images else len(seen_hashes)
     words_per_page = total_words / max(1, page_count)
     images_per_page = image_count / max(1, page_count)
 
@@ -204,11 +213,11 @@ def _classify_pdf(path: Path) -> DocumentTraits:
         file_type="pdf",
         page_count=page_count,
         image_count=image_count,
-        table_count=table_count,
+        table_count=None if omit_images else table_count,
         word_count=total_words,
         is_scanned=(words_per_page < SCANNED_WORDS_PER_PAGE_MAX and image_count > 0),
         is_image_heavy=(images_per_page >= IMAGE_HEAVY_IMAGES_PER_PAGE_MIN),
-        is_table_heavy=(table_count >= TABLE_HEAVY_MIN),
+        is_table_heavy=None if omit_images else table_count >= TABLE_HEAVY_MIN,
         is_multi_column=(multi_col_pages / max(1, page_count) >= MULTI_COLUMN_PAGE_FRACTION_MIN),
         is_text_only=(image_count == 0),
         has_math=bool(_MATH_PATTERNS.search(full_text)),
@@ -343,7 +352,7 @@ _CLASSIFIERS = {
 }
 
 
-def classify(source_path: Path) -> DocumentTraits:
+def classify(source_path: Path, *, omit_images: bool = False) -> DocumentTraits:
     """
     Classify a source document and return its structural traits.
 
@@ -351,10 +360,14 @@ def classify(source_path: Path) -> DocumentTraits:
     parsing fails.  Never raises.
     """
     suffix = source_path.suffix.lower()
+    if omit_images and suffix != ".pdf":
+        return _unknown_traits(suffix.lstrip(".") or "unknown", omit_images=True)
     fn = _CLASSIFIERS.get(suffix)
     if fn is None:
         return _unknown_traits(suffix.lstrip(".") or "unknown")
     try:
+        if omit_images:
+            return _classify_pdf(source_path, omit_images=True)
         return fn(source_path)
     except Exception:
-        return _unknown_traits(suffix.lstrip("."))
+        return _unknown_traits(suffix.lstrip("."), omit_images=omit_images)

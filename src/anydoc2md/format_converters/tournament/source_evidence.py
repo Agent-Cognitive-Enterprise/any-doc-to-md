@@ -297,7 +297,7 @@ def _traits_summary_line(traits: DocumentTraits) -> str:
     joined = ", ".join(flags) if flags else "standard text document"
     return (
         f"Type={traits.file_type.upper()} pages={traits.page_count} "
-        f"images={traits.image_count} tables={traits.table_count} traits={joined}"
+        f"images={traits.image_count} tables={traits.table_count_label} traits={joined}"
     )
 
 

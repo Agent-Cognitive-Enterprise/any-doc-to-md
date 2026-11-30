@@ -95,7 +95,7 @@ def _traits_summary(traits: DocumentTraits) -> str:
     flag_str = ", ".join(flags) if flags else "standard text document"
     return (
         f"Type: {traits.file_type.upper()} | Pages: {traits.page_count} | "
-        f"Source images: {traits.image_count} | Source tables: {traits.table_count} | "
+        f"Source images: {traits.image_count} | Source tables: {traits.table_count_label} | "
         f"Characteristics: {flag_str}"
     )
 

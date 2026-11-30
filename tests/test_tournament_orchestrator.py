@@ -13,6 +13,8 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 
+from anydoc2md.extraction import DEFAULT_EXTRACTION
+
 from anydoc2md.format_converters.adapters.base import AdapterResult
 from anydoc2md.format_converters.classification.classify_document import DocumentTraits
 from anydoc2md.format_converters.tournament.audit import (
@@ -256,13 +258,13 @@ class TestOrchestratorFlow:
             source_path,
             staging_root,
             ["inhouse"],
-            timeout_s=600,
+            timeout_s=600, options=DEFAULT_EXTRACTION,
         )
         selector_mock.assert_called_once_with(
             source_path,
             staging_root,
             ["inhouse"],
-            near_tie_threshold=NEAR_TIE_THRESHOLD,
+            near_tie_threshold=NEAR_TIE_THRESHOLD, options=DEFAULT_EXTRACTION,
         )
         audit_mock.assert_called_once()
 
@@ -295,13 +297,13 @@ class TestOrchestratorFlow:
             source_path,
             staging_root,
             adapters,
-            timeout_s=600,
+            timeout_s=600, options=DEFAULT_EXTRACTION,
         )
         selector_mock.assert_called_once_with(
             source_path,
             staging_root,
             adapters,
-            near_tie_threshold=NEAR_TIE_THRESHOLD,
+            near_tie_threshold=NEAR_TIE_THRESHOLD, options=DEFAULT_EXTRACTION,
         )
 
     def test_explicit_empty_adapter_list_is_preserved(self, tmp_path: Path) -> None:
@@ -328,13 +330,13 @@ class TestOrchestratorFlow:
             source_path,
             staging_root,
             [],
-            timeout_s=600,
+            timeout_s=600, options=DEFAULT_EXTRACTION,
         )
         selector_mock.assert_called_once_with(
             source_path,
             staging_root,
             [],
-            near_tie_threshold=NEAR_TIE_THRESHOLD,
+            near_tie_threshold=NEAR_TIE_THRESHOLD, options=DEFAULT_EXTRACTION,
         )
 
     def test_audit_loop_winner_becomes_final_winner(self, tmp_path: Path) -> None:
@@ -485,7 +487,7 @@ class TestOrchestratorFlow:
         adapter_result = _adapter_result("inhouse", staging_root, md=raw_text)
         selection = _selection("inhouse")
 
-        def _select_after_repair(source, root, adapters, *, near_tie_threshold):
+        def _select_after_repair(source, root, adapters, *, near_tie_threshold, options):
             adapter_dir = root / "inhouse"
             repaired = adapter_dir / PARAGRAPH_REPAIRED_MD
             fixed = adapter_dir / "index_fixed.md"
@@ -524,7 +526,7 @@ class TestOrchestratorFlow:
         (adapter_dir / "index_fixed.md").write_text("stale fixed output", encoding="utf-8")
         selection = _selection("inhouse")
 
-        def _select_after_disabled_repair(source, root, adapters, *, near_tie_threshold):
+        def _select_after_disabled_repair(source, root, adapters, *, near_tie_threshold, options):
             adapter_dir = root / "inhouse"
             assert not (adapter_dir / PARAGRAPH_REPAIRED_MD).exists()
             assert not (adapter_dir / PARAGRAPH_REPAIR_REPORT_JSON).exists()
@@ -567,7 +569,7 @@ class TestOrchestratorFlow:
         def _build_scorecard(_report, adapter_name):
             return _scorecard(adapter_name, next(scores, 5.0))
 
-        def _select_after_fix(source, root, adapters, *, near_tie_threshold):
+        def _select_after_fix(source, root, adapters, *, near_tie_threshold, options):
             adapter_dir = root / "inhouse"
             repaired_text = (adapter_dir / PARAGRAPH_REPAIRED_MD).read_text(
                 encoding="utf-8"
@@ -623,7 +625,7 @@ class TestOrchestratorFlow:
 
         captured: dict[str, list[str]] = {}
 
-        def _capture_select(source, root, adapters, *, near_tie_threshold):
+        def _capture_select(source, root, adapters, *, near_tie_threshold, options):
             captured["adapters"] = list(adapters)
             return _selection("inhouse")
 
@@ -687,7 +689,7 @@ class TestOrchestratorFlow:
 
         captured: dict[str, list[str]] = {}
 
-        def _capture_select(source, root, adapters, *, near_tie_threshold):
+        def _capture_select(source, root, adapters, *, near_tie_threshold, options):
             captured["adapters"] = list(adapters)
             return _selection()  # no eligible adapters → no winner
 

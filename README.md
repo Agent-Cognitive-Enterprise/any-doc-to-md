@@ -786,6 +786,27 @@ explicit coding-agent or human action above the ADTM runtime.
 
 ## Audit Modes
 
+For native PDFs, add `--no-images` to omit illustration extraction and
+publish Markdown without image assets. The opt-in workflow requires a
+new output path and will not remove an earlier output or user files.
+The Python equivalent is `ExtractionOptions(image_policy="omit_strict")`
+passed as `options=` to `run_full_tournament`. The image policy does
+not select the audit mode. Unqualified adapters and formats refuse
+this option before conversion.
+
+Use `--scientific --no-images --audit-mode light` for deterministic
+native PDF diagnostics with no LLM calls or project callbacks. It emits
+quality receipts but does not publish scientifically unverified content.
+It currently exits **1** even when diagnostics complete, because no
+scientific winner qualifies. Check `diagnostic_completed` in
+`anydoc2md-result.json` to distinguish completed diagnostics from a
+failed conversion; exit **2** is a usage or publication error.
+`--scientific` requires `--no-images` and rejects explicit auto audit.
+Both opt-in modes reject `--project-dir`, project extensions, and
+`--paragraph-repair auto`; repair defaults to off in those modes.
+Use an explicit external `--staging-dir` to keep protected diagnostic
+Markdown. See the [scientific profile and qualification limits](docs/specs/scientific-remediation-slices-1-3.md).
+
 The tournament orchestrator supports two audit modes:
 
 - `auto`: use the LLM audit when judge settings are available; otherwise fall

@@ -26,6 +26,8 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from anydoc2md.extraction import DEFAULT_EXTRACTION, ExtractionOptions
+from anydoc2md.output_qa.strict_images import validate_image_free
 from anydoc2md.fix_application import apply_fix_extensions
 from anydoc2md.paragraph_repair.application import apply_paragraph_continuity_repair
 from anydoc2md.paragraph_repair.model import ParagraphRepairSettings
@@ -88,6 +90,7 @@ class TournamentResult:
     winner_staging_dir: Path | None
     promoted: bool
     escalated: bool = False
+    options: ExtractionOptions = DEFAULT_EXTRACTION
 
     def to_dict(self) -> dict:
         return {
@@ -111,6 +114,10 @@ class TournamentResult:
                 r.method_name: r.timing_ms for r in self.adapter_results
             },
             "escalated": self.escalated,
+            **({"extraction_options": self.options.to_dict(),
+                "image_fidelity": "NOT APPLICABLE" if self.options.omit_images else "NOT VERIFIED",
+                "image_count_basis": "raster_paint_operations" if self.options.omit_images else "legacy"}
+               if self.options.isolated else {}),
         }
 
 
@@ -125,11 +132,12 @@ def run_full_tournament(
     *,
     near_tie_threshold: float = NEAR_TIE_THRESHOLD,
     judge_settings: JudgeSettings | None = None,
-    audit_mode: str = AUDIT_MODE_AUTO,
+    audit_mode: str | None = None,
     promote: bool = True,
     timeout_s: int = 600,
     max_audit_attempts: int = MAX_AUDIT_ATTEMPTS,
-    paragraph_repair: str = PARAGRAPH_REPAIR_AUTO,
+    paragraph_repair: str | None = None,
+    options: ExtractionOptions = DEFAULT_EXTRACTION,
 ) -> TournamentResult:
     """
     Run the complete converter tournament for one source document.
@@ -149,13 +157,15 @@ def run_full_tournament(
         adapters:           Adapter names to run (default: inhouse only).
         near_tie_threshold: Score delta retained for backward-compatible ranking metadata.
         judge_settings:     Optional explicit settings for the LLM audit.
-        audit_mode:         "auto" uses the judge when configured, otherwise
+        audit_mode:         Defaults to "auto" (light for scientific diagnostics).
+                            "auto" uses the judge when configured, otherwise
                             falls back to score-only light mode. "light" skips
                             the LLM audit and accepts the selected candidate.
         promote:            Copy winner staging dir to staging_root/winner/.
         timeout_s:          Per-adapter conversion timeout (seconds).
         max_audit_attempts: Maximum number of ranked candidates to audit before escalation.
-        paragraph_repair:   "auto" runs deterministic paragraph continuity repair
+        paragraph_repair:   Defaults to "auto" (off for opt-in extraction).
+                            "auto" runs deterministic paragraph continuity repair
                             before project-local fix extensions; "off" clears any
                             paragraph-repair artifacts and skips repair promotion.
 
@@ -163,17 +173,26 @@ def run_full_tournament(
         TournamentResult.  Never raises — failures are captured in result fields.
     """
     adapter_names = default_adapter_names() if adapters is None else list(adapters)
-    normalized_audit_mode = normalize_audit_mode(audit_mode)
-    normalized_paragraph_repair = normalize_paragraph_repair_mode(paragraph_repair)
+    options.validate_modes(audit_mode, paragraph_repair)
+    default_audit = AUDIT_MODE_LIGHT if options.scientific else AUDIT_MODE_AUTO
+    default_repair = PARAGRAPH_REPAIR_OFF if options.isolated else PARAGRAPH_REPAIR_AUTO
+    normalized_audit_mode = normalize_audit_mode(
+        audit_mode if audit_mode is not None else default_audit,
+    )
+    normalized_paragraph_repair = normalize_paragraph_repair_mode(
+        paragraph_repair if paragraph_repair is not None else default_repair,
+    )
     staging_root.mkdir(parents=True, exist_ok=True)
 
     # Stage 1: classify
-    traits = classify(source_path)
+    traits = classify(source_path, omit_images=options.omit_images)
 
     # Stage 2: run all adapters
     adapter_results = run_tournament(
-        source_path, staging_root, adapter_names, timeout_s=timeout_s,
+        source_path, staging_root, adapter_names, timeout_s=timeout_s, options=options,
     )
+    if options.isolated and adapter_results:
+        staging_root = adapter_results[0].staging_dir.parent
 
     # Only adapters the runner reported as succeeded ("ok") may be repaired,
     # scored, selected, or promoted. A timed-out adapter's worker thread can
@@ -198,7 +217,7 @@ def run_full_tournament(
     # Stage 2.5: apply fix extensions to each adapter's output (in-place),
     #            composing any trusted repair candidate into index_fixed.md.
     disabled_repair_settings = ParagraphRepairSettings(enabled=False)
-    for name in selectable_names:
+    for name in ([] if options.isolated else selectable_names):
         adapter_dir = staging_root / name
         if (adapter_dir / "index.md").exists():
             prepare_adapter_fixed_output_slot(adapter_dir)
@@ -216,7 +235,7 @@ def run_full_tournament(
     # Stage 3: gate + score → select winner (uses index_fixed.md when present).
     # Only run-succeeded adapters are eligible; see the run_succeeded note above.
     selection = select_candidate(source_path, staging_root, selectable_names,
-                                 near_tie_threshold=near_tie_threshold)
+                                 near_tie_threshold=near_tie_threshold, options=options)
 
     # Stage 4: audit the selected candidate, then retry lower-ranked candidates if needed.
     resolved_judge_settings = _resolve_judge_settings(
@@ -251,6 +270,8 @@ def run_full_tournament(
         dst_dir = staging_root / WINNER_DIR_NAME
         if src_dir.is_dir():
             _promote(src_dir, dst_dir)
+            if options.omit_images:
+                validate_image_free(dst_dir)
             winner_staging_dir = dst_dir
             promoted = True
     elif winner:
@@ -270,6 +291,7 @@ def run_full_tournament(
         winner_staging_dir=winner_staging_dir,
         promoted=promoted,
         escalated=False if audit_result is None else audit_result.escalated,
+        options=options,
     )
 
 

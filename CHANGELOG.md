@@ -8,6 +8,34 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 _(nothing yet)_
 
+## 0.4.1 — 2026-11-30
+
+### Fixed
+
+- Report omitted PDF stencil masks and unresolved shadings without
+  extracting image bytes. Detect thin filled rules in fraction and grid
+  candidates without treating them as reconstructed mathematics.
+- Report filled vector paths (bars, arrows, filled diagrams) as
+  unresolved scientific regions, as stroked paths already were, and flag
+  spaced ASCII `+`/`-` operators, unspaced `+` and signed digits as
+  equation candidates.
+- Reject active media in strict output and atomically refuse a
+  destination created during publication, even when it is empty.
+- Reject incompatible opt-in settings before conversion. Report
+  diagnostic completion separately from winner qualification and mark
+  tables as unassessed when the strict classifier skips its table scan.
+
+## 0.4.0 — 2026-11-29
+
+### Added
+
+- Native PDF strict image exclusion via `--no-images` and typed
+  `ExtractionOptions`. Unsupported adapters return incompatibility;
+  existing CLI output destinations are refused without deleting files.
+- Opt-in deterministic scientific diagnostics with page-local raw glyph and
+  drawing evidence, reference checks and a versioned quality receipt.
+  Diagnostic candidates are not eligible for automatic scientific use.
+
 ## 0.3.1 — 2026-11-29
 
 ### Changed

@@ -1,6 +1,8 @@
 # Scientific extraction: reviewer reproduction
 
-This is an investigation, not remediation. See the
+This reproduces the historical investigation, not the current remediation.
+For the approved baseline and working implementation use the
+[Slices 1–3 replay](scientific-remediation-slices-1-3.md). See the
 [implementation proposal and current scorecard](scientific-extraction-integrity.md).
 For exact baseline replay, use the measured standalone table worktree or
 rebuild that source in scratch as described below. PRAI's submodule does

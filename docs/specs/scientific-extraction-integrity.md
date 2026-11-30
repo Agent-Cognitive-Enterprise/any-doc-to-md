@@ -249,6 +249,11 @@ consumer delivery. Preserve selected failures separately. No 18 TB copy.
 
 ## Acceptance at plan cut
 
+Historical only. The [approved Slices 1–3 implementation and current
+scorecard](scientific-remediation-slices-1-3.md) supersede approval and
+runtime-status statements in this investigation. Its evidence and
+deferred reconstruction work remain unchanged.
+
 | Gate | Result | Boundary |
 | --- | --- | --- |
 | ADTM-S01 | PASS | Actual retained Siyavula subset reproduced native notation/presentation failures and localised the first observed losses. Historical worker bytes missing. |

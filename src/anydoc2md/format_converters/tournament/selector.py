@@ -25,6 +25,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from anydoc2md.extraction import DEFAULT_EXTRACTION, ExtractionOptions
 from anydoc2md.output_qa.hard_gates import (
     HardGateResult,
     disqualified as gates_disqualified,
@@ -151,6 +152,7 @@ def select_candidate(
     adapter_names: list[str],
     *,
     near_tie_threshold: float = NEAR_TIE_THRESHOLD,
+    options: ExtractionOptions = DEFAULT_EXTRACTION,
 ) -> SelectionResult:
     """
     Run gates + scoring against all adapter staging dirs and select a candidate.
@@ -184,16 +186,18 @@ def select_candidate(
             gate_results[name] = [status_gate]
             continue
 
-        gates = run_hard_gates(staging_dir, source_path)
+        gates = run_hard_gates(staging_dir, source_path, omit_images=options.omit_images)
         gate_results[name] = gates
 
+        if options.scientific:
+            gates.append(_scientific_gate(staging_dir))
         if gates_disqualified(gates):
             continue
 
         try:
             fixed_md = staging_dir / "index_fixed.md"
             md_file = fixed_md if fixed_md.exists() else None
-            report = run_all(staging_dir, source_path, md_file=md_file)
+            report = run_all(staging_dir, source_path, md_file=md_file, options=options)
             card = build_scorecard(report, name)
             scorecards.append(card)
         except Exception as exc:
@@ -209,6 +213,23 @@ def select_candidate(
     return select_from_results(
         scorecards, gate_results, near_tie_threshold=near_tie_threshold,
     )
+
+
+def _scientific_gate(directory: Path) -> HardGateResult:
+    from anydoc2md.format_converters._pdf_scientific import QUALITY_CONTRACT, QUALITY_FILE
+    from anydoc2md.format_converters._pdf_scientific_geometry import file_sha256
+
+    reason = "Scientific quality receipt missing, invalid or no longer matches output"
+    try:
+        data = json.loads((directory / QUALITY_FILE).read_text(encoding="utf-8"))
+        if (data.get("contract") == QUALITY_CONTRACT
+                and data.get("output_sha256") == file_sha256(directory / "index.md")):
+            reason = ("Scientific reference mismatch (FAIL)" if data.get("scientific_fidelity") == "FAIL"
+                      else "Scientific fidelity unresolved (NOT VERIFIED)")
+    except (OSError, ValueError, AttributeError):
+        pass
+    # Initial references verify individual witnesses, not whole-document coverage.
+    return HardGateResult("scientific_eligibility", False, reason)
 
 
 def _adapter_run_status_gate(staging_dir: Path) -> HardGateResult | None:

@@ -13,6 +13,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from anydoc2md.extraction import DEFAULT_EXTRACTION, ExtractionOptions
 from anydoc2md.output_qa.checks import (
     CheckResult,
     check_box_title_precedes_content,
@@ -94,6 +95,7 @@ def run_all(
     source_path: Path | None = None,
     *,
     md_file: Path | None = None,
+    options: ExtractionOptions = DEFAULT_EXTRACTION,
 ) -> QAReport:
     """
     Run all applicable QA checks.
@@ -108,6 +110,8 @@ def run_all(
         raise FileNotFoundError(f"{effective_md.name} not found in {staging_dir}")
 
     md_text = effective_md.read_text(encoding="utf-8")
+    if options.omit_images:
+        return _run_strict(staging_dir, source_path, md_text)
     results: list[CheckResult] = []
     extension = load_qa_extension(staging_dir)
     disabled_checks = extension.disabled_checks
@@ -153,6 +157,18 @@ def run_all(
         source=str(source_path) if source_path else "",
         checks=results,
     )
+
+
+def _run_strict(staging_dir: Path, source: Path | None, text: str) -> QAReport:
+    image_only = (check_caption_near_image, check_image_size_plausible)
+    checks = [check(text) for check in _LAYER1_CHECKS_MD_ONLY if check not in image_only]
+    skipped = [("caption_near_image", 1), ("image_size_plausible", 1), ("images_locally_resolvable", 1)]
+    if source is not None:
+        checks.append(check_text_coverage(text, source))
+        skipped.append(("image_count_match", 2))
+    for name, layer in skipped:
+        checks.append(CheckResult(name, layer, "not_applicable", "Illustrations intentionally omitted."))
+    return QAReport(str(staging_dir), str(source) if source else "", checks)
 
 
 def main() -> None:

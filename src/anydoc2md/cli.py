@@ -8,6 +8,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from anydoc2md.extraction import ExtractionOptions
+from anydoc2md.isolated_conversion import convert_isolated
 from anydoc2md.format_converters.tournament.orchestrator import run_full_tournament
 from anydoc2md.format_converters.tournament.runner import (
     available_adapter_names,
@@ -131,16 +133,24 @@ def build_argument_parser() -> argparse.ArgumentParser:
     convert.add_argument(
         "--audit-mode",
         choices=sorted(VALID_AUDIT_MODES),
-        default=AUDIT_MODE_LIGHT,
         help="Audit mode. Default: light, no LLM judge required.",
+    )
+    convert.add_argument(
+        "--no-images", action="store_true",
+        help="Exclude illustration extraction (native PDF only).",
+    )
+    convert.add_argument(
+        "--scientific", action="store_true",
+        help="Requires --no-images; writes diagnostics and exits 1 (no qualified winner).",
+    )
+    convert.add_argument(
+        "--scientific-reference", type=Path, help="Independent scientific witness JSON.",
     )
     convert.add_argument(
         "--paragraph-repair",
         choices=sorted(VALID_PARAGRAPH_REPAIR_MODES),
-        default=PARAGRAPH_REPAIR_AUTO,
         help=(
-            "Built-in paragraph continuity repair mode. Default: auto; use off"
-            " to leave accepted adapter Markdown un-repaired."
+            "Paragraph repair (default auto; opt-in extraction requires off)."
         ),
     )
     convert.add_argument(
@@ -189,6 +199,9 @@ def _convert(args: argparse.Namespace) -> int:
         print(f"Error: --fix file not found: {args.fix}", file=sys.stderr)
         return 2
 
+    if args.no_images or args.scientific or args.scientific_reference is not None:
+        return _convert_opt_in(args)
+
     project_dir = args.project_dir or Path.cwd()
     anydoc2md_dir = project_dir / ".any-doc-to-md"
     adapters = _adapter_selection(args)
@@ -204,9 +217,9 @@ def _convert(args: argparse.Namespace) -> int:
         source,
         staging_dir,
         adapters=adapters,
-        audit_mode=args.audit_mode,
+        audit_mode=args.audit_mode or AUDIT_MODE_LIGHT,
         timeout_s=args.timeout_s,
-        paragraph_repair=args.paragraph_repair,
+        paragraph_repair=args.paragraph_repair or PARAGRAPH_REPAIR_AUTO,
     )
     _write_result_json(output_dir, result.to_dict())
     _save_findings(anydoc2md_dir, source, result)
@@ -225,6 +238,34 @@ def _convert(args: argparse.Namespace) -> int:
             print(f"findings: {anydoc2md_dir / 'llm-findings' / source.name}.json")
             print(f"scaffolds: {anydoc2md_dir / 'qa-extensions'} and fix-extensions/")
             print("next steps: see docs/agent-conversion-guide.md")
+    return 0
+
+
+def _convert_opt_in(args: argparse.Namespace) -> int:
+    try:
+        options = ExtractionOptions(
+            "omit_strict" if args.no_images else "full_fidelity",
+            "scientific" if args.scientific else "standard",
+            args.scientific_reference,
+        )
+        options.validate_modes(args.audit_mode, args.paragraph_repair)
+        if args.project_dir or args.qa or args.fix or args.qa_all or args.fix_all:
+            raise ValueError("Opt-in extraction does not use --project-dir or project extensions")
+        result = convert_isolated(args, options, _adapter_selection(args))
+    except (OSError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    _print_result(args, result)
+    if result["winner"] is None:
+        message = (
+            "Scientific diagnostics complete; no qualified winner. See scientific-quality.json."
+            if result["diagnostic_completed"]
+            else f"Error: no qualified conversion for {args.source}; see result receipt"
+        )
+        print(message, file=sys.stderr)
+        return 1
+    if not args.json:
+        print(f"winner={result['winner']}  output={args.output_dir / 'index.md'}")
     return 0
 
 

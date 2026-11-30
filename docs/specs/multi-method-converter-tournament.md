@@ -244,6 +244,13 @@ staging_root/{doc_id}/{method_name}/
 
 ## Stage 2: Hard disqualification gates
 
+Opt-in native PDF extraction adds an independent strict image policy and a
+deterministic scientific diagnostic profile. Incompatible adapters do not
+run. Image fidelity is not applicable in strict mode; active image markup
+and unrecognised output files fail the strict gate. Scientific reference
+failures and unresolved whole-document coverage veto selection before
+weighted scoring or judging. See [Slices 1–3](scientific-remediation-slices-1-3.md).
+
 Fast checks eliminate clearly broken outputs before scoring.
 
 A candidate fails hard gates if any of the following is true:

@@ -12,12 +12,14 @@ from __future__ import annotations
 
 import concurrent.futures
 import importlib
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
 
-from anydoc2md.format_converters.adapters.base import AdapterResult
+from anydoc2md.extraction import DEFAULT_EXTRACTION, ExtractionOptions, supports_options
+from anydoc2md.format_converters.adapters.base import AdapterResult, error_result
 from anydoc2md.staging_hygiene import (
     clear_failed_adapter_output,
     prepare_adapter_run_output_slot,
@@ -56,6 +58,7 @@ def run_tournament(
     *,
     timeout_s: int = 600,
     max_workers: int = 4,
+    options: ExtractionOptions = DEFAULT_EXTRACTION,
 ) -> list[AdapterResult]:
     """
     Run each adapter against source_path and return all AdapterResults.
@@ -73,6 +76,11 @@ def run_tournament(
         Failed adapters produce error AdapterResults (status != "ok") — never raise.
     """
     names = default_adapter_names() if adapters is None else list(adapters)
+    if options.isolated:
+        if any(name not in _ADAPTER_MODULES for name in names) or len(set(names)) != len(names):
+            raise ValueError("Opt-in extraction requires distinct registered adapter names")
+        staging_root.mkdir(parents=True, exist_ok=True)
+        staging_root = Path(tempfile.mkdtemp(prefix="job-", dir=staging_root))
     if not names:
         return []
     worker_count = max(1, min(max_workers, len(names)))
@@ -81,6 +89,15 @@ def run_tournament(
     def _run_one(name: str) -> AdapterResult:
         staging_dir = staging_root / name
         staging_dir.mkdir(parents=True, exist_ok=True)
+        if options.isolated:
+            if name != "inhouse":
+                return error_result(name, "not_invoked", "", staging_dir, 0,
+                                    "Extraction options not qualified", status="incompatible")
+            module = _load_adapter(name)
+            if not supports_options(name, module.METHOD_VERSION, source_path, options):
+                return error_result(name, module.METHOD_VERSION, "", staging_dir, 0,
+                                    "Extraction options not qualified", status="incompatible")
+            return module.run(source_path, staging_dir, timeout_s=timeout_s, options=options)
         prepare_adapter_run_output_slot(staging_dir)
         module = _load_adapter(name)
         try:
@@ -103,7 +120,6 @@ def run_tournament(
                 try:
                     result = future.result()
                 except Exception as exc:
-                    from anydoc2md.format_converters.adapters.base import error_result
                     clear_failed_adapter_output(staging_root / name)
                     results.append(error_result(
                         name, "unknown", "",
@@ -128,7 +144,6 @@ def run_tournament(
         # sidecar for direct callers.
         pool.shutdown(wait=not timed_out, cancel_futures=timed_out)
 
-    from anydoc2md.format_converters.adapters.base import error_result
     for name in names:
         if name not in completed_names:
             clear_failed_adapter_output(staging_root / name)

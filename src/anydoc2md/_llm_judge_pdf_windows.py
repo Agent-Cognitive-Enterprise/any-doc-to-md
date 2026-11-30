@@ -131,7 +131,7 @@ def build_windowed_audit_prompt(
 
     traits_summary = (
         f"Type: {traits.file_type.upper()} | Pages: {traits.page_count} | "
-        f"Source images: {traits.image_count} | Source tables: {traits.table_count}"
+        f"Source images: {traits.image_count} | Source tables: {traits.table_count_label}"
     )
     user = (
         f"## Source document\n{traits_summary}\n\n"

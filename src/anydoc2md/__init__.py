@@ -1,5 +1,6 @@
 """Shared document-to-Markdown conversion and QA helpers."""
 
+from anydoc2md.extraction import ExtractionOptions
 from anydoc2md.llm_judge import (
     JudgeVerdict,
     build_audit_prompt,
@@ -24,6 +25,7 @@ __all__ = [
     "AUDIT_MODE_AUTO",
     "AUDIT_MODE_LIGHT",
     "AnyDocToMdConfigError",
+    "ExtractionOptions",
     "JudgeVerdict",
     "JudgeSettings",
     "PARAGRAPH_REPAIR_AUTO",

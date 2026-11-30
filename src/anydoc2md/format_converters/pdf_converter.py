@@ -17,6 +17,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from anydoc2md.extraction import DEFAULT_EXTRACTION, ExtractionOptions
+from anydoc2md.output_qa.strict_images import validate_image_free
 from anydoc2md.format_converters._pdf_assemble import assemble_markdown as _assemble
 from anydoc2md.format_converters._pdf_blocks import ImageBlock as _ImageBlock  # noqa: F401
 from anydoc2md.format_converters._pdf_blocks import TextBlock as _TextBlock  # noqa: F401
@@ -43,12 +45,15 @@ def convert(
     title: str = "",
     source_url: str = "",
     overrides: dict[str, Any] | None = None,
+    options: ExtractionOptions = DEFAULT_EXTRACTION,
 ) -> ConversionResult:
     """
     Convert a PDF to index.md + images/ in staging_dir.
     Reads document.override.yaml from staging_dir automatically.
     """
     staging_dir.mkdir(parents=True, exist_ok=True)
+    if options.isolated and (staging_dir.is_symlink() or any(staging_dir.iterdir())):
+        raise ValueError("Opt-in PDF conversion needs an empty staging directory")
     cfg = load_overrides(staging_dir, overrides)
 
     column_split_ratio: float = float(cfg.get("column_split_ratio", 0.55))
@@ -58,12 +63,20 @@ def convert(
     resolved_title = title or source_path.stem.replace("_", " ")
     resolved_url = resolve_source_reference(source_path, source_url)
 
+    if options.scientific:
+        from anydoc2md.format_converters._pdf_scientific import write_diagnostic
+
+        write_diagnostic(source_path, staging_dir, options)
+        validate_image_free(staging_dir)
+        return ConversionResult(staging_dir, resolved_title, resolved_url, 0)
+
     images_dir = staging_dir / "images"
     text_blocks, image_blocks, extraction_drops = _extract(
         source_path,
         images_dir,
         column_split_ratio=column_split_ratio,
         min_text_len=min_text_len,
+        omit_images=options.omit_images,
     )
 
     audit_path = staging_dir / "removed-blocks.json"
@@ -80,6 +93,8 @@ def convert(
     )
 
     (staging_dir / INDEX_FILENAME).write_text(md, encoding="utf-8")
+    if options.omit_images:
+        validate_image_free(staging_dir)
 
     return ConversionResult(
         staging_dir=staging_dir,

@@ -208,6 +208,8 @@ def gate_text_coverage_minimum(
 def run_hard_gates(
     staging_dir: Path,
     source_path: Path | None = None,
+    *,
+    omit_images: bool = False,
 ) -> list[HardGateResult]:
     """
     Run all applicable hard gates against a staging directory.
@@ -239,7 +241,15 @@ def run_hard_gates(
     md_text = (staging_dir / "index.md").read_text(encoding="utf-8", errors="replace")
 
     results.append(gate_not_empty(md_text))
-    results.append(gate_no_broken_image_refs(md_text, staging_dir))
+    if omit_images:
+        from anydoc2md.output_qa.strict_images import validate_image_free
+
+        try:
+            validate_image_free(staging_dir)
+        except (OSError, ValueError) as exc:
+            results.append(HardGateResult("strict_image_policy", False, str(exc)))
+    else:
+        results.append(gate_no_broken_image_refs(md_text, staging_dir))
     results.append(gate_charset_plausible(md_text))
 
     if source_path is not None:

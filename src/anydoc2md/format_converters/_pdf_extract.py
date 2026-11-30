@@ -18,6 +18,9 @@ from anydoc2md.format_converters._pdf_blocks import (
     page_avg_font,
 )
 from anydoc2md.format_converters.base import IMAGES_DIRNAME
+from anydoc2md.format_converters._pdf_paint import RASTER_PAINT, VISUAL_PAINT
+
+VISUAL_RECEIPT = "omitted-visuals.json"
 
 
 def extract_pdf_blocks(
@@ -26,22 +29,27 @@ def extract_pdf_blocks(
     *,
     column_split_ratio: float,
     min_text_len: int,
+    omit_images: bool = False,
 ) -> tuple[list[TextBlock], list[ImageBlock], list[dict]]:
-    images_dir.mkdir(parents=True, exist_ok=True)
-    (images_dir.parent / "skipped-images.json").write_text("[]\n", encoding="utf-8")
-    doc = fitz.open(str(pdf_path))
+    if not omit_images:
+        images_dir.mkdir(parents=True, exist_ok=True)
+        (images_dir.parent / "skipped-images.json").write_text("[]\n", encoding="utf-8")
 
     text_blocks: list[TextBlock] = []
     image_blocks: list[ImageBlock] = []
     seen_hashes: set[str] = set()
     short_blocks: list[dict] = []
+    omitted_visuals: list[dict] = []
 
-    for page_num, page in enumerate(doc, start=1):
-        page_dict = page.get_text("dict")
-        page_avg = page_avg_font(page_dict)
-        page_width = page.rect.width
-
-        page_text = _extract_page_text_blocks(
+    flags = fitz.TEXTFLAGS_DICT
+    if omit_images:
+        flags &= ~fitz.TEXT_PRESERVE_IMAGES
+    with fitz.open(str(pdf_path)) as doc:
+        for page_num, page in enumerate(doc, start=1):
+            page_dict = page.get_text("dict", flags=flags)
+            page_avg = page_avg_font(page_dict)
+            page_width = page.rect.width
+            page_text = _extract_page_text_blocks(
                 page_dict=page_dict,
                 page_num=page_num,
                 page_avg=page_avg,
@@ -50,32 +58,41 @@ def extract_pdf_blocks(
                 min_text_len=1,
                 page_height=page.rect.height,
             )
-        for block in page_text:
-            reason = None
-            if len(block.text) < min_text_len:
-                reason = "below min_text_len"
-            elif block.text in {".", "\u2022", "\u00b7", "\u2026"}:
-                reason = "isolated decorative punctuation"
-            if reason:
-                short_blocks.append({
-                    "page": block.page, "bbox": list(block.bbox), "text": block.text,
-                    "reason": reason, "threshold": min_text_len,
-                })
+            for block in page_text:
+                reason = None
+                if len(block.text) < min_text_len:
+                    reason = "below min_text_len"
+                elif block.text in {".", "\u2022", "\u00b7", "\u2026"}:
+                    reason = "isolated decorative punctuation"
+                if reason:
+                    short_blocks.append({
+                        "page": block.page, "bbox": list(block.bbox), "text": block.text,
+                        "reason": reason, "threshold": min_text_len,
+                    })
+                else:
+                    text_blocks.append(block)
+            if omit_images:
+                omitted_visuals.extend(
+                    {"page": page_num, "bbox": bbox, "kind": kind, "status": "NOT VERIFIED"}
+                    for kind, bbox in page.get_bboxlog() if kind in VISUAL_PAINT
+                )
             else:
-                text_blocks.append(block)
-        image_blocks.extend(
-            _extract_page_images(
-                doc=doc,
-                page=page,
-                page_num=page_num,
-                images_dir=images_dir,
-                page_width=page_width,
-                column_split_ratio=column_split_ratio,
-                seen_hashes=seen_hashes,
-            )
-        )
-
-    doc.close()
+                image_blocks.extend(_extract_page_images(
+                    doc=doc,
+                    page=page,
+                    page_num=page_num,
+                    images_dir=images_dir,
+                    page_width=page_width,
+                    column_split_ratio=column_split_ratio,
+                    seen_hashes=seen_hashes,
+                ))
+    if omit_images:
+        (images_dir.parent / VISUAL_RECEIPT).write_text(json.dumps({
+            "contract": "strict-image-omissions-2",
+            "image_fidelity": "NOT APPLICABLE",
+            "omitted_raster_placements": [row for row in omitted_visuals if row["kind"] in RASTER_PAINT],
+            "unresolved_shadings": [row for row in omitted_visuals if row["kind"] == "fill-shade"],
+        }, indent=2) + "\n", encoding="utf-8")
     return text_blocks, image_blocks, short_blocks
 
 

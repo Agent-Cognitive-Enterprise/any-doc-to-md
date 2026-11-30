@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "any-doc-to-md"
-version = "0.3.1"
+version = "0.4.1"
 description = "Document-to-Markdown conversion, QA, and tournament selection helpers."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -26,6 +26,7 @@ dependencies = [
   "PyMuPDF",
   "PyYAML",
   "beautifulsoup4",
+  "markdown-it-py>=3,<5",
   "requests",
 ]
 
