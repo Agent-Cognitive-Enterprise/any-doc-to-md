@@ -256,7 +256,7 @@ deferred reconstruction work remain unchanged.
 
 | Gate | Result | Boundary |
 | --- | --- | --- |
-| ADTM-S01 | PASS | Actual retained Siyavula subset reproduced native notation/presentation failures and localised the first observed losses. Historical worker bytes missing. |
+| ADTM-S01 | PASS | Actual retained Siyavula subset reproduced native notation/presentation failures and localised the first observed losses. Historical delivery later recovered and hash-verified in Slice C; exact worker tree remains unverified. |
 | ADTM-S02 | PASS | Span flattening, short block rejection, header errors and selection behavior localised on the inspected regions. Other documents and all historical-worker internals remain unverified. |
 | ADTM-S03 | PASS | Inhouse, Docling and MarkItDown ran on identical bytes; unavailable or inapplicable adapters disclosed. PDF subset only. |
 | ADTM-S04 | FAIL | Current CLI rejects `--no-images`; strict API not implemented. |

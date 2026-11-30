@@ -14,6 +14,9 @@ from anydoc2md.extraction import DEFAULT_EXTRACTION, ExtractionOptions, supports
 from anydoc2md.format_converters import get_converter, pdf_converter
 from anydoc2md.format_converters.adapters.base import AdapterResult, error_result
 from anydoc2md.format_converters.adapters.image_utils import annotate_image_dimensions
+from anydoc2md.format_converters._scientific_worker import run_scientific_worker
+from anydoc2md.scientific_budget import ResourceExceeded
+from anydoc2md.output_qa.strict_sidecars import InvalidStrictSidecar
 
 METHOD_NAME = "inhouse"
 METHOD_VERSION = "1.0"
@@ -37,7 +40,6 @@ def run(
 
     Writes index.md + images/ into staging_dir.
     """
-    _ = timeout_s  # in-house conversion is in-process; no subprocess timeout applies.
     staging_dir.mkdir(parents=True, exist_ok=True)
     t0 = time.monotonic()
 
@@ -57,7 +59,9 @@ def run(
 
     try:
         converter = get_converter(source_path)
-        if converter is pdf_converter:
+        if options.scientific:
+            run_scientific_worker(source_path, staging_dir, options, timeout_s)
+        elif converter is pdf_converter:
             converter.convert(source_path, staging_dir, options=options)
         else:
             converter.convert(source_path, staging_dir)
@@ -68,6 +72,7 @@ def run(
             METHOD_NAME, METHOD_VERSION,
             f"inhouse.convert({source_path.name})",
             staging_dir, timing_ms, str(exc),
+            status=_error_status(exc),
         )
 
     if not options.omit_images:
@@ -81,6 +86,15 @@ def run(
         staging_dir=staging_dir,
         timing_ms=timing_ms,
         status="ok",
+        strict_output=options.omit_images,
     )
     result.save_result_json()
     return result
+
+
+def _error_status(error: Exception) -> str:
+    if isinstance(error, ResourceExceeded):
+        return "resource_exceeded"
+    if isinstance(error, InvalidStrictSidecar):
+        return "output_rejected"
+    return "error"

@@ -97,6 +97,11 @@ def _unknown_traits(file_type: str = "unknown", *, omit_images: bool = False) ->
     )
 
 
+def unassessed_traits(source_path: Path) -> DocumentTraits:
+    """Describe a source without reading it in the parent process."""
+    return _unknown_traits(source_path.suffix.lower().lstrip(".") or "unknown", omit_images=True)
+
+
 # ---------------------------------------------------------------------------
 # PDF classifier
 # ---------------------------------------------------------------------------

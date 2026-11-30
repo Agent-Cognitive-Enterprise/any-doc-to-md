@@ -223,7 +223,7 @@ def _scientific_gate(directory: Path) -> HardGateResult:
     try:
         data = json.loads((directory / QUALITY_FILE).read_text(encoding="utf-8"))
         if (data.get("contract") == QUALITY_CONTRACT
-                and data.get("output_sha256") == file_sha256(directory / "index.md")):
+                and data.get("diagnostic_markdown_sha256") == file_sha256(directory / "index.md")):
             reason = ("Scientific reference mismatch (FAIL)" if data.get("scientific_fidelity") == "FAIL"
                       else "Scientific fidelity unresolved (NOT VERIFIED)")
     except (OSError, ValueError, AttributeError):

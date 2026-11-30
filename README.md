@@ -807,6 +807,14 @@ Both opt-in modes reject `--project-dir`, project extensions, and
 Use an explicit external `--staging-dir` to keep protected diagnostic
 Markdown. See the [scientific profile and qualification limits](docs/specs/scientific-remediation-slices-1-3.md).
 
+`--reconstruct-math --scientific-reference FILE` can add a narrow,
+independently witnessed expression to the scientific quality receipt.
+It requires `--no-images --scientific` and never makes a candidate
+eligible. See [the supported shapes and limits](docs/specs/scientific-adversarial-remediation.md).
+In `scientific-quality-3`, `receipt_math_emitted` refers only to the
+receipt. `diagnostic_markdown_sha256` identifies the staged literal
+artifact, not a published `index.md`; use external staging to keep it.
+
 The tournament orchestrator supports two audit modes:
 
 - `auto`: use the LLM audit when judge settings are available; otherwise fall

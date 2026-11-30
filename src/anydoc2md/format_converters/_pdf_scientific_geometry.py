@@ -7,8 +7,10 @@ from pathlib import Path
 import fitz
 
 from anydoc2md.format_converters._pdf_paint import VISUAL_PAINT
+from anydoc2md.format_converters._pdf_visibility import attach_paint
+from anydoc2md.scientific_budget import ResourceExceeded, ScientificBudget
 
-GEOMETRY_CONTRACT = "scientific-pdf-geometry-1"
+GEOMETRY_CONTRACT = "scientific-pdf-geometry-2"
 # ASCII +/- count as spaced operators ("x + 1"), an unspaced plus ("a+b")
 # or signs before a digit ("-6", "-.5", "10^-6"). An unspaced hyphen
 # between word characters is hyphenation, so "well-known", ISO dates and
@@ -17,6 +19,9 @@ _EXPRESSION = re.compile(
     r"[=≤≥≠≈×÷±√∛∑∫⁰¹²³⁴⁵⁶⁷⁸⁹₀-₉−⁄]|\w/\w|\w\s[+\-]\s\w|\w\+\w"
     r"|(?<![\w.])[+\-]\.?\d"
 )
+_ASCII_MATH = re.compile(
+    r"(?<![\w.-])(?:\d+[A-Za-z]-\d+[A-Za-z]|[A-Za-z]\^[+-]?\d+|[A-Za-z]\*[A-Za-z])(?![\w.-])"
+)
 
 
 def file_sha256(path: Path) -> str:
@@ -24,21 +29,30 @@ def file_sha256(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def iter_geometry(source: Path, digest: str | None = None):
+def iter_geometry(source: Path, digest: str | None = None, budget: ScientificBudget | None = None):
     """Yield one page of raw glyphs and paint evidence in PDF extraction order."""
     digest = digest or file_sha256(source)
     with fitz.open(source) as document:
+        if budget and len(document) > budget.pages:
+            raise ResourceExceeded("scientific page limit exceeded")
         for number, page in enumerate(document, 1):
-            yield _capture(page, number, digest)
+            yield _capture(page, number, digest, budget)
 
 
-def _capture(page, number: int, digest: str) -> dict:
+def _capture(page, number: int, digest: str, budget: ScientificBudget | None) -> dict:
     raw = page.get_text(
         "rawdict", flags=fitz.TEXTFLAGS_RAWDICT & ~fitz.TEXT_PRESERVE_IMAGES
     )
     blocks = [block for block in raw["blocks"] if block["type"] == 0]
     # Glyph IDs are positions in the nested arrays: (page, block, line, span, char).
     # seqno names the originating paint operation, not a semantic relationship.
+    raw_drawings = page.get_drawings(extended=True)
+    log = page.get_bboxlog()
+    if budget:
+        count = len(log) + sum(1 + len(p.get("items", ())) for p in raw_drawings)
+        count += sum(len(s["chars"]) for b in blocks for line in b["lines"] for s in line["spans"])
+        if count > budget.page_items:
+            raise ResourceExceeded("scientific page complexity limit exceeded")
     drawings = [
         {
             "seqno": path["seqno"],
@@ -47,9 +61,11 @@ def _capture(page, number: int, digest: str) -> dict:
             "width": path.get("width"),
             "items": [_drawing_item(item) for item in path["items"]],
         }
-        for path in page.get_drawings()
+        for path in raw_drawings if path["type"] in {"f", "s", "fs"}
     ]
-    paint = [(kind, bbox) for kind, bbox in page.get_bboxlog() if kind in VISUAL_PAINT]
+    clips = [tuple(path["scissor"]) for path in raw_drawings if path["type"] == "clip"]
+    traces = attach_paint(page, blocks, log, bool(clips) or _has_unresolved_clip(page))
+    paint = [(kind, bbox) for kind, bbox in log if kind in VISUAL_PAINT]
     return {
         "contract": GEOMETRY_CONTRACT,
         "source_sha256": digest,
@@ -59,8 +75,22 @@ def _capture(page, number: int, digest: str) -> dict:
         "blocks": blocks,
         "drawings": drawings,
         "visual_paint": paint,
+        "text_paint": traces,
+        "clip_bounds": clips,
+        "transformation_matrix": tuple(page.transformation_matrix),
         "adapter_dependency": fitz.VersionBind,
     }
+
+
+def _has_unresolved_clip(page) -> bool:
+    # Text clipping modes and Form XObjects may clip without a drawing record.
+    # This conservative token gate can also withhold pages containing literal
+    # examples of these operators; it does not parse PDF content.
+    # A raster XObject has an explicit paint rectangle in the bbox log.
+    # Only a Form XObject can hide additional unresolved clipping operators.
+    if page.get_xobjects():
+        return True
+    return bool(re.search(rb"(?<!\S)(?:W\*?|[4-7]\s+Tr)(?!\S)", page.read_contents()))
 
 
 def _drawing_item(item: tuple) -> list:
@@ -83,7 +113,7 @@ def block_text(block: dict) -> str:
 
 def block_risks(block: dict, text: str) -> list[str]:
     reasons = []
-    if _EXPRESSION.search(text):
+    if _EXPRESSION.search(text) or _ASCII_MATH.search(text):
         reasons.append("equation_candidate")
     if any(mark in text for mark in ("√", "∛", "∜")):
         reasons.append("radical_scope_unresolved")
@@ -95,6 +125,12 @@ def block_risks(block: dict, text: str) -> list[str]:
         reasons.append("shifted_baseline_candidate")
     if any(ch == "\ufffd" or 0xE000 <= ord(ch) <= 0xF8FF for ch in text):
         reasons.append("glyph_mapping_unresolved")
+    reasons.extend(
+        "glyph_visibility_" + visibility for visibility in sorted({
+            ch["visibility"] for line in block["lines"] for span in line["spans"]
+            for ch in span["chars"] if not ch["c"].isspace() and ch["visibility"] != "visible"
+        })
+    )
     return reasons
 
 

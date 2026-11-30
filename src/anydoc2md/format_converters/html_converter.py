@@ -146,7 +146,10 @@ def convert(
         try:
             abs_url = urllib.parse.urljoin(base_url, src)
             if abs_url.startswith("file://"):
-                img_path = Path(urllib.parse.unquote(abs_url[7:])).resolve()
+                img_path = file_url_to_path(abs_url)
+                if img_path is None:
+                    warnings.append(f"Skipping non-local file:// image: {src!r}")
+                    return None
                 if not allow_file_outside_html_dir and not _is_within_root(img_path, html_dir):
                     warnings.append(
                         f"Skipping file:// image outside HTML directory: {src!r}"
@@ -294,3 +297,20 @@ def convert(
         image_count=image_count,
         warnings=tuple(warnings),
     )
+
+
+def file_url_to_path(url: str) -> Path | None:
+    """Return the local path for a `file:` URL, or None for a remote host.
+
+    `url2pathname` maps `file:///C:/dir/x.png` to `C:\\dir\\x.png` on Windows;
+    slicing off `file://` would leave `/C:/dir/x.png`, which resolves elsewhere.
+    A `file://server/...` URL names another machine and is never read, nor is
+    `file:////server/share/...`, which Windows maps to a UNC (SMB) path.
+    """
+    parsed = urllib.parse.urlparse(url)
+    if parsed.netloc.lower() not in ("", "localhost"):
+        return None
+    local = urllib.request.url2pathname(parsed.path)
+    if local.startswith(("\\\\", "//")):
+        return None
+    return Path(local).resolve()

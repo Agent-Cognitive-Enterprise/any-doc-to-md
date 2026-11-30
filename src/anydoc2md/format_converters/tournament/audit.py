@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from anydoc2md.format_converters.adapters.base import AdapterResult
 from anydoc2md.format_converters.classification.classify_document import DocumentTraits
@@ -92,22 +93,11 @@ def run_post_selection_audit_loop(
             continue
 
         attempts += 1
-        # Audit the same effective candidate Markdown that selection scored and
-        # the CLI publishes: index_fixed.md when present, else raw index.md.
-        # Otherwise the judge could penalize raw output that was never selected.
-        fixed_md = candidate.staging_dir / "index_fixed.md"
-        candidate_md = fixed_md if fixed_md.exists() else candidate.staging_dir / "index.md"
-        audit_pdf_path = render_markdown_to_audit_pdf(
-            candidate_md,
-            candidate.staging_dir / "audit_candidate.pdf",
-        )
-        verdict = judge_candidate_against_source(
-            candidate,
-            source_path,
-            traits,
-            audit_pdf_path=audit_pdf_path,
-            settings=settings,
-        )
+        if candidate.strict_output:
+            with TemporaryDirectory(prefix="audit-", dir=candidate.staging_dir.parent) as scratch:
+                verdict = _audit(candidate, Path(scratch), source_path, traits, settings)
+        else:
+            verdict = _audit(candidate, candidate.staging_dir, source_path, traits, settings)
         final_verdict = verdict
 
         if not verdict.succeeded:
@@ -198,6 +188,16 @@ def run_post_selection_audit_loop(
         ),
         audits=audits,
         escalated=bool(audits),
+    )
+
+
+def _audit(candidate, scratch, source, traits, settings) -> JudgeVerdict:
+    # Audit the effective candidate that selection scored and the CLI publishes.
+    fixed_md = candidate.staging_dir / "index_fixed.md"
+    markdown = fixed_md if fixed_md.exists() else candidate.markdown_path
+    pdf = render_markdown_to_audit_pdf(markdown, scratch / "audit_candidate.pdf")
+    return judge_candidate_against_source(
+        candidate, source, traits, audit_pdf_path=pdf, settings=settings,
     )
 
 

@@ -175,9 +175,19 @@ def test_filled_vector_figures_are_reported_like_stroked_ones(tmp_path):
         ("measured on 2026-11-30", False),
         ("COVID-19 cases", False),
         ("version 1.2-3", False),
+        ("2x-3y", True),
+        ("x^2", True),
+        ("a*b", True),
+        ("box BX-47 and positions 2-5", False),
     ],
 )
-def test_ascii_operator_equation_candidates(text, flagged):
-    span = {"flags": 0, "size": 11, "origin": (0, 0)}
-    block = {"lines": [{"dir": (1.0, 0.0), "spans": [span]}]}
-    assert ("equation_candidate" in block_risks(block, text)) is flagged
+def test_ascii_operator_equation_candidates(tmp_path, text, flagged):
+    from anydoc2md.format_converters._pdf_scientific_geometry import block_text, iter_geometry
+
+    source = tmp_path / "operators.pdf"
+    with fitz.open() as doc:
+        doc.new_page().insert_text((50, 70), text)
+        doc.save(source)
+    (page,) = iter_geometry(source)
+    (block,) = page["blocks"]
+    assert ("equation_candidate" in block_risks(block, block_text(block))) is flagged

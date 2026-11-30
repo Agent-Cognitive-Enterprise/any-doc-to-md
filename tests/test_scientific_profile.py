@@ -107,7 +107,8 @@ def test_source_to_geometry_protected_output_and_hard_gate(
     assert not (out / "index.md").exists() and result["audit_history"] == []
     quality = json.loads((out / "scientific-quality.json").read_text())
     raw = next(stage.glob("job-*/inhouse/index.md"))
-    assert file_sha256(raw) == quality["output_sha256"]
+    assert file_sha256(raw) == quality["diagnostic_markdown_sha256"]
+    assert not quality["receipt_math_emitted"]
     assert file_sha256(references) == quality["reference_sha256"]
     assert quality["reference_checks"][0]["status"] == status
     assert quality["consumer_eligible"] is False
@@ -185,7 +186,7 @@ def test_pdf_witness_detects_individual_output_corruption(
     run("corrupted", mutation, "FAIL")
 
 
-@pytest.mark.parametrize("expected", ["$x$$", "$$$x$$$"])
+@pytest.mark.parametrize("expected", ["$x$$", "$$$x$$$", "$  $"])
 def test_math_reference_rejects_bad_delimiters(scientific_pdf, tmp_path, expected):
     reference = tmp_path / "reference.json"
     _reference(scientific_pdf, reference, expected, representation=MATH_CONTRACT)
@@ -214,8 +215,11 @@ def test_literal_dollars_and_clipped_mapping(scientific_pdf, tmp_path):
 def test_receipt_uses_only_distribution_metadata(
     scientific_pdf, tmp_path, monkeypatch, installed
 ):
+    original = _pdf_scientific.metadata.version
+
     def package_version(name):
-        assert name == "any-doc-to-md"
+        if name != "any-doc-to-md":
+            return original(name)
         if installed is None:
             raise _pdf_scientific.metadata.PackageNotFoundError(name)
         return installed

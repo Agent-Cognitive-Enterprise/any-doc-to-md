@@ -2,11 +2,14 @@
 
 import json
 import re
+import shutil
 import time
 from collections import defaultdict
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
+from tempfile import TemporaryFile
+from typing import BinaryIO
 
 from anydoc2md.extraction import ExtractionOptions
 from anydoc2md.format_converters._pdf_scientific_geometry import (
@@ -21,24 +24,34 @@ from anydoc2md.output_qa.scientific_reference import (
     compare_witness,
     load_references,
 )
+from anydoc2md.output_qa.scientific_reconstruction import diagnostic_expression
+from anydoc2md.format_converters._pdf_scientific_geometry import block_text as source_block_text
+from anydoc2md.format_converters._pdf_visibility import Spatial
+from anydoc2md.scientific_budget import ResourceExceeded
+from anydoc2md.scientific_provenance import executable_provenance
 
 QUALITY_FILE = "scientific-quality.json"
-QUALITY_CONTRACT = "scientific-quality-1"
+QUALITY_CONTRACT = "scientific-quality-3"
 
 
 def write_diagnostic(source: Path, directory: Path, options: ExtractionOptions) -> None:
     started = time.perf_counter()
+    budget = options.budget
+    if source.stat().st_size > budget.source_bytes:
+        raise ResourceExceeded("scientific source byte limit exceeded")
     source_digest = file_sha256(source)
     by_page = defaultdict(list)
     reference_digest = None
     if options.reference is not None:
+        if options.reference.stat().st_size > min(budget.receipt_bytes // 4, 256 * 1024):
+            raise ResourceExceeded("scientific reference byte limit exceeded")
         witnesses, reference_digest = load_references(options.reference, source_digest)
         for witness in witnesses:
             by_page[witness.page].append(witness)
-    regions, checks, pages = [], [], []
-    peak_geometry = 0
-    with (directory / "index.md").open("wb") as output:
-        for geometry in iter_geometry(source, source_digest):
+    checks, pages = [], []
+    peak_geometry = region_count = 0
+    with TemporaryFile(dir=directory) as regions, (directory / "index.md").open("wb") as output:
+        for geometry in iter_geometry(source, source_digest, budget):
             number = geometry["page"]
             pages.append(
                 {
@@ -51,31 +64,38 @@ def write_diagnostic(source: Path, directory: Path, options: ExtractionOptions) 
                 peak_geometry,
                 len(json.dumps(geometry, ensure_ascii=False).encode("utf-8")),
             )
+            if peak_geometry > budget.page_geometry_bytes:
+                raise ResourceExceeded("scientific serialized page geometry limit exceeded")
             start = output.tell()
             content, blocks = _protected_page(geometry, start)
             output.write(content)
-            regions.extend(_regions(geometry, blocks))
-            checks.extend(
-                compare_witness(ref, blocks, content, offset=start)
-                for ref in by_page.pop(number, ())
-            )
-    if by_page:
-        raise ValueError("Scientific reference names a page outside the input")
-    if file_sha256(source) != source_digest:
-        raise ValueError("Scientific source changed during conversion")
-    _write_quality(
-        directory,
-        ReceiptEvidence(
-            source_digest,
-            reference_digest,
-            pages,
-            regions,
-            checks,
-            peak_geometry,
-            round((time.perf_counter() - started) * 1000, 3),
-        ),
-        options,
-    )
+            for row in _regions(geometry, blocks):
+                regions.write((b"," if region_count else b"") + _encoded(row))
+                region_count += 1
+                if regions.tell() > budget.receipt_bytes:
+                    raise ResourceExceeded("scientific region receipt limit exceeded")
+            for ref in by_page.pop(number, ()):
+                check = compare_witness(ref, blocks, content, offset=start)
+                if options.reconstruct:
+                    check["reconstruction"] = diagnostic_expression(ref, check, blocks, source_digest)
+                checks.append(check)
+            if output.tell() + regions.tell() * 2 > budget.scratch_bytes:
+                raise ResourceExceeded("scientific scratch byte limit exceeded")
+            if time.perf_counter() - started >= budget.wall_seconds:
+                raise ResourceExceeded("scientific cooperative deadline exceeded")
+        output.flush()
+        if by_page:
+            raise ValueError("Scientific reference names a page outside the input")
+        if file_sha256(source) != source_digest:
+            raise ValueError("Scientific source changed during conversion")
+        _write_quality(directory, ReceiptEvidence(
+            source_digest, reference_digest, pages, checks, peak_geometry,
+            round((time.perf_counter() - started) * 1000, 3), region_count,
+        ), regions, options)
+
+
+def _encoded(value) -> bytes:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
 def _protected_page(geometry: dict, offset: int) -> tuple[bytes, list[dict]]:
@@ -97,6 +117,16 @@ def _protected_page(geometry: dict, offset: int) -> tuple[bytes, list[dict]]:
                 "bbox": block["bbox"],
                 "output_range": (start, offset + len(data)),
                 "reasons": block_risks(block, text),
+                "line_count": len(block["lines"]),
+                "source_sha256": geometry["source_sha256"],
+                "source_literal": source_block_text(block),
+                "glyphs": [
+                    {"id": [index, li, si, ci], "text": ch["c"], "bbox": ch.get("ink_bbox", ch["bbox"]),
+                     "origin": ch["origin"], "size": span["size"], "direction": tuple(line["dir"]),
+                     "visibility": ch["visibility"]}
+                    for li, line in enumerate(block["lines"]) for si, span in enumerate(line["spans"])
+                    for ci, ch in enumerate(span["chars"]) if not ch["c"].isspace()
+                ],
             }
         )
         data.extend(b"\n" + fence + b"\n\n")
@@ -105,7 +135,12 @@ def _protected_page(geometry: dict, offset: int) -> tuple[bytes, list[dict]]:
 
 def _regions(geometry: dict, blocks: list[dict]) -> list[dict]:
     page = geometry["page"]
-    rows = [row | {"status": "NOT VERIFIED"} for row in blocks if row["reasons"]]
+    rows = [
+        {key: value for key, value in row.items()
+         if key not in {"line_count", "glyphs", "source_sha256", "source_literal"}}
+        | {"status": "NOT VERIFIED"}
+        for row in blocks if row["reasons"]
+    ]
     for index, (kind, bbox) in enumerate(geometry["visual_paint"]):
         rows.append(
             {
@@ -116,6 +151,7 @@ def _regions(geometry: dict, blocks: list[dict]) -> list[dict]:
                 "reasons": ["visual_dependency_unresolved", kind],
             }
         )
+    text_index = Spatial((row, row["bbox"]) for row in blocks)
     for path in geometry["drawings"]:
         # Every painted path is recorded: filled bars, arrows and diagrams
         # carry the same unresolved vector semantics as stroked ones.
@@ -125,7 +161,7 @@ def _regions(geometry: dict, blocks: list[dict]) -> list[dict]:
         if rule == "horizontal":
             reason = (
                 "stacked_fraction_candidate"
-                if _nearby_stack(path["bbox"], blocks)
+                if _nearby_stack(path["bbox"], text_index)
                 else "horizontal_stroke_candidate"
             )
         elif "re" in kinds or len(path["items"]) >= 3:
@@ -161,10 +197,10 @@ def _rule_axis(path: dict) -> str | None:
     return None
 
 
-def _nearby_stack(stroke, blocks: list[dict]) -> bool:
+def _nearby_stack(stroke, index: Spatial) -> bool:
     x0, y0, x1, y1 = stroke
     above, below = False, False
-    for row in blocks:
+    for row in index.query((x0, y0 - 13, x1, y1 + 13)):
         a, b, c, d = row["bbox"]
         if a >= x1 or c <= x0 or c - a > 2 * (x1 - x0):
             continue
@@ -219,14 +255,14 @@ class ReceiptEvidence:
     source_digest: str
     reference_digest: str | None
     pages: list[dict]
-    regions: list[dict]
     checks: list[dict]
     peak_geometry: int
     elapsed_ms: float
+    region_count: int
 
 
 def _write_quality(
-    directory: Path, evidence: ReceiptEvidence, options: ExtractionOptions
+    directory: Path, evidence: ReceiptEvidence, regions: BinaryIO, options: ExtractionOptions
 ) -> None:
     from anydoc2md.format_converters.adapters.inhouse import METHOD_NAME, METHOD_VERSION
 
@@ -236,10 +272,10 @@ def _write_quality(
         "contract": QUALITY_CONTRACT,
         "geometry_contract": GEOMETRY_CONTRACT,
         "math_contract": MATH_CONTRACT,
-        "math_emitted": False,
+        "receipt_math_emitted": any(row.get("reconstruction") for row in evidence.checks),
         "source_sha256": evidence.source_digest,
         "reference_sha256": evidence.reference_digest,
-        "output_sha256": file_sha256(directory / "index.md"),
+        "diagnostic_markdown_sha256": file_sha256(directory / "index.md"),
         "adapter": METHOD_NAME,
         "adapter_version": METHOD_VERSION,
         "pymupdf": fitz.VersionBind,
@@ -256,7 +292,6 @@ def _write_quality(
         "disposition": "diagnostic_only",
         "reason": "scientific_document_coverage_not_verified",
         "pages": evidence.pages,
-        "regions": evidence.regions,
         "reference_checks": evidence.checks,
         "statistics": {
             "page_count": len(evidence.pages),
@@ -264,12 +299,22 @@ def _write_quality(
             "elapsed_ms": evidence.elapsed_ms,
             "image_bytes_exported": 0,
             "page_renders": 0,
+            "region_count": evidence.region_count,
+            "regions_bytes": regions.tell(),
         },
+        "executable_provenance": executable_provenance(),
     }
     try:
         payload["adtm_version"] = metadata.version("any-doc-to-md")
     except metadata.PackageNotFoundError:
         payload["adtm_version"] = None
-    (directory / QUALITY_FILE).write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    prefix = _encoded(payload)[:-1] + b',"regions":['
+    if len(prefix) + regions.tell() + 3 > options.budget.receipt_bytes:
+        raise ResourceExceeded("scientific quality receipt limit exceeded")
+    if (directory / "index.md").stat().st_size + len(prefix) + regions.tell() * 2 + 3 > options.budget.scratch_bytes:
+        raise ResourceExceeded("scientific scratch byte limit exceeded")
+    regions.seek(0)
+    with (directory / QUALITY_FILE).open("wb") as output:
+        output.write(prefix)
+        shutil.copyfileobj(regions, output)
+        output.write(b"]}\n")

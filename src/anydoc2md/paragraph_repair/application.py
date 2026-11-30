@@ -129,7 +129,10 @@ def apply_paragraph_continuity_repair(
     if not index_md.exists():
         return _no_input_report("index_md_missing", resolved)
 
-    original_text = index_md.read_text(encoding="utf-8")
+    # Fingerprint the raw bytes; repair sees newline-normalised text, so a CRLF
+    # adapter output (any Windows text-mode writer) repairs like an LF one.
+    original_bytes = index_md.read_bytes()
+    original_text = _normalised_text(original_bytes)
     result = repair_markdown_paragraph_continuity(original_text, resolved)
     if not result.report.accepted:
         return result.report
@@ -140,11 +143,15 @@ def apply_paragraph_continuity_repair(
         adapter_name=adapter_name,
         adapter_staging_dir=adapter_staging_dir,
         source_path=source_path,
-        original_text=original_text,
+        original_bytes=original_bytes,
         repaired_text=result.text,
         report=result.report,
     )
     return result.report
+
+
+def _normalised_text(data: bytes) -> str:
+    return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
 
 
 def paragraph_repair_candidate_is_current(adapter_staging_dir: Path) -> bool:
@@ -242,7 +249,7 @@ def _write_sidecar(
     adapter_name: str,
     adapter_staging_dir: Path,
     source_path: Path,
-    original_text: str,
+    original_bytes: bytes,
     repaired_text: str,
     report: ParagraphRepairReport,
 ) -> None:
@@ -252,8 +259,8 @@ def _write_sidecar(
         "adapter_name": adapter_name,
         "source_document": {"path": _portable_source_path(source_path)},
         "adapter_staging": {"path": ".", "name": adapter_staging_dir.name},
-        "input": _text_artifact(INDEX_MD, original_text),
-        "output": _text_artifact(PARAGRAPH_REPAIRED_MD, repaired_text),
+        "input": _artifact(INDEX_MD, original_bytes),
+        "output": _artifact(PARAGRAPH_REPAIRED_MD, repaired_text.encode("utf-8")),
         "owns_output": True,
         "publishes_index_fixed": False,
         "report": report.to_dict(),
@@ -262,8 +269,7 @@ def _write_sidecar(
     _write_text_atomic(sidecar, json.dumps(payload, indent=2, sort_keys=True) + "\n")
 
 
-def _text_artifact(path: str, text: str) -> dict[str, int | str]:
-    data = text.encode("utf-8")
+def _artifact(path: str, data: bytes) -> dict[str, int | str]:
     return {
         "path": path,
         "sha256": hashlib.sha256(data).hexdigest(),
@@ -281,11 +287,14 @@ def _write_text_atomic(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_name = ""
     try:
+        # newline="": written bytes must equal `text.encode()` on every OS,
+        # because the sidecar fingerprints exactly those bytes.
         with NamedTemporaryFile(
             "w",
             delete=False,
             dir=path.parent,
             encoding="utf-8",
+            newline="",
             prefix=f".{path.name}.",
             suffix=".tmp",
         ) as tmp:

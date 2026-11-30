@@ -7,6 +7,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from anydoc2md.output_qa.scientific_structure import Structure, check_structure, load_structure
+
 REFERENCE_CONTRACT = "scientific-source-reference-1"
 MATH_CONTRACT = "scientific-math-latex-1"
 _DOLLAR = re.compile(r"(?<!\\)(?:\\\\)*([$]+)")
@@ -23,6 +25,7 @@ class Witness:
     interpretation: str
     qualifiers: tuple[str, ...]
     relationships: tuple[str, ...]
+    structure: Structure | None = None
 
 
 def load_references(path: Path, source_sha256: str) -> tuple[list[Witness], str]:
@@ -85,6 +88,7 @@ def _witness(row: dict) -> Witness:
         row["interpretation"],
         tuple(row["qualifiers"]),
         tuple(row["relationships"]),
+        load_structure(row["structure"]) if "structure" in row else None,
     )
 
 
@@ -100,24 +104,34 @@ def compare_witness(
         "evidence_type": witness.evidence_type,
         "output_ranges": ranges,
     }
-    if not matched or not all(_contains(witness.bbox, row["bbox"]) for row in matched):
+    if (
+        not matched
+        or any(row["page"] != witness.page or not _contains(witness.bbox, row["bbox"]) for row in matched)
+        or len({row["id"] for row in matched}) != len(matched)
+    ):
         return result | {
             "status": "NOT VERIFIED",
             "reason": "unreliable_output_mapping",
         }
-    return result | compare_ranges(witness.expected, ranges, output, offset=offset)
+    literal = compare_ranges(witness.expected, ranges, output, offset=offset)
+    mapped = literal["status"] != "NOT VERIFIED"
+    structural = check_structure(witness.structure, matched) if mapped and witness.structure else "NOT VERIFIED"
+    return result | literal | {
+        "status": "FAIL" if structural == "FAIL" else literal["status"],
+        "reason": "structural_relationship_mismatch" if structural == "FAIL" else literal["reason"],
+        "mapping": "PASS" if mapped else "NOT VERIFIED",
+        "literal": literal["status"],
+        "structural": structural,
+    }
 
 
 def compare_ranges(
     expected: str, ranges: list, output: bytes, *, offset: int = 0
 ) -> dict:
-    if not ranges or any(
-        not (0 <= start - offset < end - offset <= len(output)) for start, end in ranges
-    ):
+    slices = _verified_slices(ranges, output, offset)
+    if slices is None:
         return {"status": "NOT VERIFIED", "reason": "unreliable_output_mapping"}
-    observed = b"\n\n".join(
-        output[start - offset : end - offset] for start, end in ranges
-    )
+    observed = b"\n\n".join(slices)
     if observed == expected.encode("utf-8"):
         return {"status": "PASS", "reason": "independent_region_text_match"}
     return {
@@ -125,6 +139,30 @@ def compare_ranges(
         "reason": "independent_region_text_mismatch",
         "observed_sha256": hashlib.sha256(observed).hexdigest(),
     }
+
+
+def _verified_slices(ranges: list, output: bytes, offset: int) -> list[bytes] | None:
+    if not ranges:
+        return None
+    previous_end = offset
+    slices = []
+    for interval in ranges:
+        if not isinstance(interval, (tuple, list)) or len(interval) != 2:
+            return None
+        start, end = interval
+        if (
+            type(start) is not int or type(end) is not int
+            or not previous_end <= start < end <= offset + len(output)
+        ):
+            return None
+        part = output[start - offset : end - offset]
+        try:
+            part.decode("utf-8")
+        except UnicodeDecodeError:
+            return None
+        slices.append(part)
+        previous_end = end
+    return slices
 
 
 def _overlaps(a, b) -> bool:
@@ -138,13 +176,17 @@ def _contains(a, b) -> bool:
 def valid_math_delimiters(text: str) -> bool:
     """Validate an annotated math fragment, not arbitrary prose or TeX."""
     opened = None
+    start = None
     for match in _DOLLAR.finditer(text):
         marker = match[1]
         if marker not in ("$", "$$"):
             return False
         if opened is None:
             opened = marker
+            start = match.end(1)
         elif opened == marker:
+            if not text[start:match.start(1)].strip():
+                return False
             opened = None
         else:
             return False

@@ -45,15 +45,19 @@ def test_accepted_repair_writes_paragraph_artifact_and_sidecar(
     assert payload["adapter_staging"] == {"path": ".", "name": adapter_dir.name}
     assert payload["owns_output"] is True
     assert payload["publishes_index_fixed"] is False
+    # Fingerprints describe the bytes on disk (CRLF on a Windows text-mode
+    # write of the fixture), not the newline-normalised string.
+    raw_input = (adapter_dir / "index.md").read_bytes()
+    raw_output = repaired_path.read_bytes()
     assert payload["input"] == {
         "path": "index.md",
-        "sha256": _sha256(original),
-        "size_bytes": len(original.encode("utf-8")),
+        "sha256": hashlib.sha256(raw_input).hexdigest(),
+        "size_bytes": len(raw_input),
     }
     assert payload["output"] == {
         "path": PARAGRAPH_REPAIRED_MD,
-        "sha256": _sha256(repaired_text),
-        "size_bytes": len(repaired_text.encode("utf-8")),
+        "sha256": hashlib.sha256(raw_output).hexdigest(),
+        "size_bytes": len(raw_output),
     }
     assert payload["report"] == report.to_dict()
     assert len(payload["report"]["examples"]) <= 1
@@ -364,10 +368,6 @@ def _setup_staging(tmp_path: Path, md_text: str) -> tuple[Path, Path]:
     source_path = tmp_path / "source.txt"
     source_path.write_text("source content", encoding="utf-8")
     return adapter_dir, source_path
-
-
-def _sha256(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _row_sliced_fixture() -> str:

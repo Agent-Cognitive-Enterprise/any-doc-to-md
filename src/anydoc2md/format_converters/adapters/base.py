@@ -36,6 +36,7 @@ class AdapterResult:
     status: str                   # "ok" | "error" | "timeout" | "unsupported"
     stderr: str = ""              # truncated to 2000 chars
     error_message: str = ""       # human-readable summary when status != "ok"
+    strict_output: bool = False   # internal: audit must not write into this tree
 
     @property
     def markdown_path(self) -> Path:

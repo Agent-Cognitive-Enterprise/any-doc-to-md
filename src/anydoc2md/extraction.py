@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Literal
 
 from anydoc2md.settings import AUDIT_MODE_LIGHT, PARAGRAPH_REPAIR_OFF
+from anydoc2md.scientific_budget import ScientificBudget
 
 
 @dataclass(frozen=True)
@@ -12,6 +13,8 @@ class ExtractionOptions:
     image_policy: Literal["full_fidelity", "omit_strict"] = "full_fidelity"
     profile: Literal["standard", "scientific"] = "standard"
     reference: Path | None = None
+    budget: ScientificBudget = ScientificBudget()
+    reconstruct: bool = False
 
     def __post_init__(self) -> None:
         if self.image_policy not in {"full_fidelity", "omit_strict"}:
@@ -24,6 +27,8 @@ class ExtractionOptions:
             )
         if self.reference is not None and not self.scientific:
             raise ValueError("Scientific references require the scientific profile")
+        if self.reconstruct and (not self.scientific or self.reference is None):
+            raise ValueError("Diagnostic reconstruction requires a scientific reference")
 
     @property
     def omit_images(self) -> bool:
@@ -40,6 +45,9 @@ class ExtractionOptions:
     def to_dict(self) -> dict:
         values = asdict(self)
         values["reference"] = self.reference is not None
+        if not self.scientific:
+            values.pop("budget")
+            values.pop("reconstruct")
         return values
 
     def validate_modes(

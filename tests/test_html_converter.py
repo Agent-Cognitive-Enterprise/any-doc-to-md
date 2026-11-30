@@ -76,3 +76,47 @@ def test_html_converter_blocks_localhost_network_images(tmp_path: Path) -> None:
     md = (staging / "index.md").read_text(encoding="utf-8")
     assert "<img" not in md
 
+
+
+def test_file_url_to_path_handles_encoding_localhost_and_remote_hosts(
+    tmp_path: Path,
+) -> None:
+    image = tmp_path / "dir with space" / "pic.png"
+    assert html_converter.file_url_to_path(image.as_uri()) == image.resolve()
+    local = "file://localhost" + image.as_uri()[len("file://"):]
+    assert html_converter.file_url_to_path(local) == image.resolve()
+    assert html_converter.file_url_to_path("file://server/share/pic.png") is None
+
+
+def test_html_converter_skips_remote_host_file_url_image(tmp_path: Path) -> None:
+    source = tmp_path / "doc.html"
+    source.write_text(
+        '<html><body><p>Hi</p><img src="file://server/share/pic.png"></body></html>',
+        encoding="utf-8",
+    )
+
+    # Even with outside-directory files allowed, another machine is never read.
+    result = html_converter.convert(
+        source,
+        tmp_path / "staging",
+        overrides={"allow_file_outside_html_dir": True},
+    )
+
+    assert result.image_count == 0
+    assert any("non-local file://" in warning for warning in result.warnings)
+
+
+def test_file_url_to_path_refuses_windows_unc_and_accepts_any_case_localhost(
+    tmp_path: Path,
+) -> None:
+    """`file:////server/share` becomes `\\\\server\\share` (SMB) on Windows."""
+    import nturl2path
+
+    with patch.object(
+        html_converter.urllib.request, "url2pathname", nturl2path.url2pathname
+    ):
+        assert html_converter.file_url_to_path("file:////server/share/pic.png") is None
+    assert html_converter.file_url_to_path("file:////server/share/pic.png") is None
+    image = tmp_path / "pic.png"
+    upper = "file://LOCALHOST" + image.as_uri()[len("file://"):]
+    assert html_converter.file_url_to_path(upper) == image.resolve()

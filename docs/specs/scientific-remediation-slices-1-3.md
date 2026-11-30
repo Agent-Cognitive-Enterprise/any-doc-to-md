@@ -1,5 +1,10 @@
 # Scientific remediation: Slices 1–3
 
+Historical implementation and self-assessment. Independent review of
+`293e510d` returned REQUEST CHANGES (11 PASS, 4 FAIL, 3 NOT VERIFIED).
+The [Slice C qualification](scientific-adversarial-remediation.md)
+records current behavior and does not replace that independent disposition.
+
 ## Identity and boundaries
 
 PRAI's ADTM submodule, main baseline `9b7ec02ee587f8209ad1ab479004bdcb424d196e`,

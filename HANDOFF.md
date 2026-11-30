@@ -1,12 +1,35 @@
 # HANDOFF
 
 ## Current objective
-Independent review of the approved scientific extraction Slices 1–3.
-The code is in PRAI's ADTM submodule at main baseline `9b7ec02e`,
-with uncommitted changes for version 0.4.1, including the follow-up
-for all ten review findings and the Slice B residuals.
+Owner review and commit of the ADTM 0.5.4 draft (Slices C-H) in
+PRAI's submodule. Main HEAD `293e510d` is unchanged and nothing is
+committed. Slice E, the encoded-media guard residuals, has SABRE
+round-3 APPROVE.
 
 ## Completed in this session
+- Slice H (0.5.4):
+  - Paragraph-repair fingerprints use raw bytes, writes use
+    `newline=""`, and fix extensions restore `index.md` byte-for-byte.
+  - HTML `file:` URLs go through `url2pathname`; remote-host and UNC
+    URLs are refused.
+  - The `run_subprocess` tests are portable.
+  - SABRE APPROVE.
+- Slice F: `test_text_integrity_qa` and `test_pdf_preservation` read
+  and write as UTF-8 explicitly. The suite passes under a non-UTF-8 C
+  locale. PRAI `sync-code` now ships `examples/benchmark-corpus/`.
+  SABRE APPROVE.
+- Slice E: the strict-sidecar media guard (now in
+  `output_qa/strict_media.py`) finds payloads at any base64 alignment,
+  rejoins splits of 1-3 `=` or whitespace characters, and refuses
+  unbroken RFC 2397 base64 data URIs. Long URLs and paths stay accepted.
+  SABRE rounds 1-3 went from REQUEST CHANGES to APPROVE.
+- Slice D: preserved ordinary long URL/error text, isolated worker
+  imports, and validated quality-v3 staged receipt and reconstruction
+  ownership. Disjoint raster paint no longer withholds unrelated text.
+- Slice C: strict audit isolation and final gating; conservative paint
+  and byte-range validation; bounded scientific workers; executable
+  source fingerprints; narrow independently witnessed diagnostic
+  expressions. No training eligibility or qualified publication.
 - Slice B: filled-only vector paths now produce `NOT VERIFIED`
   regions; ASCII `+`/`-` operators and signed digits are equation
   candidates. SABRE: APPROVE WITH NITS, nits addressed. Local 720 passed.
@@ -27,6 +50,32 @@ for all ten review findings and the Slice B residuals.
   one unsafe mapping.
 
 ## Current status
+Slice F (0.5.3): 835 passed locally and on managed Linux and macOS.
+Windows, default locale: 818 passed, 17 failed, with the same IDs as the
+archived baseline. The earlier environmental failures are resolved.
+
+Slice E (0.5.2): 835 package tests pass locally. The full PRAI backend
+on the final code passed on all four hosts (5954/37/13, 5944/47/13,
+5942/49/13, 5819/172/13). Managed package runs have only environmental
+failures: `sync-code` drops `examples/benchmark-corpus/` (3 tests on
+every host), and Windows without UTF-8 mode fails
+`test_text_integrity_qa`. Otherwise Windows matches its 17-failure
+baseline. See the Nov 30 progress and spec Slice E section.
+
+Slice D ADTM: 789 passed locally, Linux and macOS. Windows 772 passed
+with the same 17 baseline failures. Full backend on the exact final
+source passed on all four hosts; see Nov 30 progress. The installed
+wheel preserves default output and withholds scientific candidates.
+Verified local 106-file evidence seal `0650b1e416bb43c432075335c3d6a05ed5fbbe7c07a69502908b42a1bf9c84a7`.
+
+Slice C: 777 passed local/Linux/macOS package tests; Windows 760 passed
+with the same 17 failure IDs and substantive signatures as the approved
+baseline. See [Slice C qualification](docs/specs/scientific-adversarial-remediation.md)
+for measurement and gate limits. The two historical delivered file pins
+were independently rehashed; historical worker source is still unknown.
+Final PRAI integration passed 15 tests on each host, including local.
+Verified local Slice C seal (766 entries): `3563496f32162a4894e9df170c1851c9965c533b5c33f37a896c0b3ed67334fe`.
+
 Slice B: local 720 passed; remote ADTM package suites not re-run (no
 managed preset); win-box sync failed, see PRAI progress 20261130.
 Local ADTM: 709 passed. Paired managed package runs: Linux and macOS
@@ -42,12 +91,15 @@ The 0.4.1 follow-up's 107-file local seal is `d8847acbd7a57c903bf98b7289cbadaee5
 No independent off-host backup verified.
 
 ## Next step
-STOP for independent adversarial review. Challenge the image capability
-boundary, source-to-output mappings and scientific/no-winner gates.
-After owner approval, qualify narrow source-supported raised powers
-and composite operator reconstruction. No holds are lifted by this run.
+Owner review and commit of the 0.5.4 draft. Windows now passes 844,
+so no inherited failures remain. Then qualify more annotated
+expressions and work on portable hard resource ceilings. No holds are
+lifted.
 
 ## Important files
+- src/anydoc2md/output_qa/strict_media.py
+- tests/test_strict_encoded_media.py
+- docs/specs/scientific-adversarial-remediation.md
 - docs/specs/scientific-remediation-slices-1-3.md
 - docs/specs/scientific-extraction-reproduction.md
 - docs/progress/20261130.md
@@ -66,4 +118,4 @@ publication. Before updating PRAI's gitlink, the new ADTM commit must
 be made available by the owner.
 
 ## Last updated
-2026-11-30 01:01 UTC
+2026-11-30 09:17 UTC

@@ -36,10 +36,13 @@ historical `document.md` digest
 `b0734d2f6d852466d94d9e99b8098ceb382f007921237ef7a44289ae475b1e73`
 and delivery `manifest.json` digest
 `3f42c994293a48f1126637eedaf70968a7e35d8de9ced252cfa3c6c5ff95dd20`.
-These identify what to request; they are **not** a readback of the inbox.
-The local RL work directory was empty. Do not substitute an ADTM subset
-replay for the historical delivered bytes or infer the historical
-Docling refusal reason from the fresh sample.
+At the investigation cut these were registry pins only. The independent
+review recovered both delivered files; Slice C rehashed that recovered
+copy on this host. `document.md` is 647,761 bytes and `manifest.json` is
+3,148 bytes. Both digests match. The exact historical worker source
+tree and original conversion reproducibility remain unverified. Do not
+substitute a subset replay for either original delivery or worker source.
+See [Slice C evidence](scientific-adversarial-remediation.md).
 
 ## Replay The Pipeline
 

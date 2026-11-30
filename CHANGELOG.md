@@ -8,6 +8,85 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 _(nothing yet)_
 
+## 0.5.4 — 2026-11-30
+
+### Fixed
+
+- Paragraph repair now fingerprints `index.md` from its raw bytes and
+  writes its artifacts with `newline=""`. Previously the recorded
+  hashes came from newline-normalised text, so on Windows (CRLF) no
+  repair candidate was ever trusted and repair never published. On
+  every OS, a CRLF `index.md` replaced by different LF content could
+  also be trusted wrongly. Old sidecars made from CRLF input are now
+  correctly untrusted; the next run rewrites them. Fix extensions now
+  restore `index.md` byte-for-byte after running; a text-mode rewrite
+  changed its line endings.
+- The HTML converter resolves `file:` image URLs with `url2pathname`,
+  so local images under `file:///C:/...` are copied on Windows instead
+  of skipped as "outside HTML directory". A `file://<host>/...` URL
+  naming another machine, or `file:////server/share/...` (a UNC/SMB
+  path on Windows), is now skipped with a warning, even with
+  `allow_file_outside_html_dir`. Before, the first resolved against
+  the current directory and the second could read over SMB.
+- `run_subprocess` tests use the running interpreter instead of POSIX
+  `echo`/`false`/`sleep`, so they run on Windows. The non-zero-exit
+  case now asserts the exact code; before, a missing `false` (-1)
+  passed it. Test-only.
+
+## 0.5.3 — 2026-11-30
+
+### Fixed
+
+- `test_localized_corruption_cannot_hide_in_a_long_clean_document`
+  writes and reads its fixture as UTF-8 explicitly, so it no longer
+  fails under a cp1252 Windows locale without Python UTF-8 mode.
+  `test_release_version_and_changelog_are_consistent` reads
+  `pyproject.toml` and `CHANGELOG.md` as UTF-8 for the same reason.
+  The suite now passes under a non-UTF-8 C locale. Test-only; no
+  runtime behavior changed.
+
+## 0.5.2 — 2026-11-30
+
+### Fixed
+
+- Strict sidecars detect encoded PNG, JPEG, GIF, TIFF, PDF, WebP, BMP
+  and SVG payloads at any base64 alignment, so a short prefix, an extra
+  trailing character or a mismatched length no longer hides them.
+  Payloads split by one to three `=` or whitespace characters (including
+  MIME line wrapping and CRLF folding) are rejoined and scanned. An
+  RFC 2397 `data:` URI whose unbroken header (at most 256 characters,
+  parameters such as `;charset=utf-8` included) ends in `;base64,` is
+  refused; prose such as `data: below; base64, ...` is not. Long ordinary
+  URLs and paths remain accepted. Hex, base32/ascii85 and payloads split
+  by other characters or by four or more separators are still not
+  detected. The guard lives in `anydoc2md.output_qa.strict_media`.
+
+## 0.5.1 — 2026-11-30
+
+### Fixed
+
+- Strict PDF receipts preserve ordinary long URLs and paths while
+  rejecting recognized encoded media. The scientific worker no longer
+  inherits the document directory as a Python import root.
+- Scientific quality v3 labels staged Markdown and receipt-only math
+  explicitly, rejects inconsistent reconstruction records, and does
+  not publish a diagnostic receipt for rejected staged output.
+- Known raster placement no longer withholds disjoint visible text.
+
+## 0.5.0 — 2026-11-30
+
+### Added
+
+- Source-pinned scientific structural witnesses and opt-in
+  `--reconstruct-math` for verified diagnostic expressions only.
+- Scientific paint dispositions, executable source fingerprints, and
+  supervised scientific PDF workers with explicit resource limits.
+
+### Fixed
+
+- Isolate strict automatic-audit scratch files and validate the exact
+  returned and published artifact inventories, including strict JSON receipts.
+
 ## 0.4.1 — 2026-11-30
 
 ### Fixed

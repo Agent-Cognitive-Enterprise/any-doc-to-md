@@ -147,6 +147,10 @@ def build_argument_parser() -> argparse.ArgumentParser:
         "--scientific-reference", type=Path, help="Independent scientific witness JSON.",
     )
     convert.add_argument(
+        "--reconstruct-math", action="store_true",
+        help="Add supported, verified mathematical expressions to scientific receipts only.",
+    )
+    convert.add_argument(
         "--paragraph-repair",
         choices=sorted(VALID_PARAGRAPH_REPAIR_MODES),
         help=(
@@ -199,7 +203,7 @@ def _convert(args: argparse.Namespace) -> int:
         print(f"Error: --fix file not found: {args.fix}", file=sys.stderr)
         return 2
 
-    if args.no_images or args.scientific or args.scientific_reference is not None:
+    if args.no_images or args.scientific or args.scientific_reference is not None or args.reconstruct_math:
         return _convert_opt_in(args)
 
     project_dir = args.project_dir or Path.cwd()
@@ -247,6 +251,7 @@ def _convert_opt_in(args: argparse.Namespace) -> int:
             "omit_strict" if args.no_images else "full_fidelity",
             "scientific" if args.scientific else "standard",
             args.scientific_reference,
+            reconstruct=args.reconstruct_math,
         )
         options.validate_modes(args.audit_mode, args.paragraph_repair)
         if args.project_dir or args.qa or args.fix or args.qa_all or args.fix_all:

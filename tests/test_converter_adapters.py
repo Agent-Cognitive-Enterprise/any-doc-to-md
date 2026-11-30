@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
 import time
 from pathlib import Path
 from unittest.mock import patch
@@ -134,18 +135,25 @@ class TestAdapterResult:
 # =========================================================================== #
 
 class TestRunSubprocess:
+    # The current interpreter, not POSIX utilities (`echo`, `false`, `sleep`
+    # are not executables on Windows), so every case runs on every OS.
     def test_success(self) -> None:
-        code, stdout, stderr, ms = run_subprocess(["echo", "hello"])
+        code, stdout, stderr, ms = run_subprocess(
+            [sys.executable, "-c", "print('hello')"]
+        )
         assert code == 0
         assert "hello" in stdout
         assert ms >= 0
 
     def test_nonzero_exit(self) -> None:
-        code, _, _, _ = run_subprocess(["false"])
-        assert code != 0
+        # An exact code: a missing executable (-1) must not satisfy this.
+        code, _, _, _ = run_subprocess([sys.executable, "-c", "raise SystemExit(3)"])
+        assert code == 3
 
     def test_timeout(self) -> None:
-        code, _, stderr, _ = run_subprocess(["sleep", "10"], timeout_s=1)
+        code, _, stderr, _ = run_subprocess(
+            [sys.executable, "-c", "import time; time.sleep(10)"], timeout_s=1
+        )
         assert code == -2
         assert "Timed out" in stderr
 

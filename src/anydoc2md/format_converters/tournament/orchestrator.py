@@ -23,11 +23,15 @@ Usage:
 from __future__ import annotations
 
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from anydoc2md._publish_directory import publish_directory
 
 from anydoc2md.extraction import DEFAULT_EXTRACTION, ExtractionOptions
 from anydoc2md.output_qa.strict_images import validate_image_free
+from anydoc2md.output_qa.strict_images import inventory
 from anydoc2md.fix_application import apply_fix_extensions
 from anydoc2md.paragraph_repair.application import apply_paragraph_continuity_repair
 from anydoc2md.paragraph_repair.model import ParagraphRepairSettings
@@ -36,6 +40,7 @@ from anydoc2md.format_converters.adapters.base import AdapterResult
 from anydoc2md.format_converters.classification.classify_document import (
     DocumentTraits,
     classify,
+    unassessed_traits,
 )
 from anydoc2md.format_converters.tournament.runner import (
     default_adapter_names,
@@ -91,6 +96,7 @@ class TournamentResult:
     promoted: bool
     escalated: bool = False
     options: ExtractionOptions = DEFAULT_EXTRACTION
+    output_validation_error: str | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -116,7 +122,8 @@ class TournamentResult:
             "escalated": self.escalated,
             **({"extraction_options": self.options.to_dict(),
                 "image_fidelity": "NOT APPLICABLE" if self.options.omit_images else "NOT VERIFIED",
-                "image_count_basis": "raster_paint_operations" if self.options.omit_images else "legacy"}
+                "image_count_basis": "raster_paint_operations" if self.options.omit_images else "legacy",
+                "output_validation_error": self.output_validation_error}
                if self.options.isolated else {}),
         }
 
@@ -185,7 +192,10 @@ def run_full_tournament(
     staging_root.mkdir(parents=True, exist_ok=True)
 
     # Stage 1: classify
-    traits = classify(source_path, omit_images=options.omit_images)
+    traits = (
+        unassessed_traits(source_path) if options.scientific
+        else classify(source_path, omit_images=options.omit_images)
+    )
 
     # Stage 2: run all adapters
     adapter_results = run_tournament(
@@ -242,36 +252,64 @@ def run_full_tournament(
         audit_mode=normalized_audit_mode,
         judge_settings=judge_settings,
     )
-    if normalized_audit_mode == AUDIT_MODE_LIGHT or resolved_judge_settings is None:
+    validation_error = next(
+        (item.error_message for item in adapter_results if item.status == "output_rejected"),
+        None,
+    )
+    pins = {}
+    if options.omit_images:
+        try:
+            pins = {card.adapter_name: inventory(staging_root / card.adapter_name) for card in selection.ranked}
+        except (OSError, ValueError):
+            validation_error = "Strict candidate inventory changed before audit"
+    if validation_error or normalized_audit_mode == AUDIT_MODE_LIGHT or resolved_judge_settings is None:
         audit_result = None
         judge_verdict = None
         remediation_plan = None
-        winner = selection.candidate
+        winner = selection.candidate if validation_error is None else None
     else:
-        audit_result = run_post_selection_audit_loop(
-            selection=selection,
-            adapter_results=adapter_results,
-            source_path=source_path,
-            traits=traits,
-            settings=resolved_judge_settings,
-            max_attempts=max_audit_attempts,
-            remediation_target_adapter=selection.candidate or "inhouse",
-        )
-        judge_verdict = audit_result.final_verdict
-        remediation_plan = audit_result.remediation_plan
-        winner = audit_result.winner
+        try:
+            audit_result = run_post_selection_audit_loop(
+                selection=selection,
+                adapter_results=adapter_results,
+                source_path=source_path,
+                traits=traits,
+                settings=resolved_judge_settings,
+                max_attempts=max_audit_attempts,
+                remediation_target_adapter=selection.candidate or "inhouse",
+            )
+        except (OSError, ValueError, RuntimeError):
+            if not options.omit_images:
+                raise
+            audit_result = None
+            validation_error = "Strict candidate audit did not finish"
+        judge_verdict = audit_result.final_verdict if audit_result is not None else None
+        remediation_plan = audit_result.remediation_plan if audit_result is not None else None
+        winner = audit_result.winner if audit_result is not None else None
 
     # Stage 5: promote winner
     winner_staging_dir: Path | None = None
     promoted = False
 
-    if winner and promote:
+    if winner and options.omit_images:
+        try:
+            winner_staging_dir = _validated_strict_output(staging_root / winner, pins[winner], promote)
+            promoted = promote
+        except (OSError, ValueError, KeyError) as exc:
+            validation_error = (
+                str(exc) if isinstance(exc, ValueError)
+                else "Strict candidate output changed or failed final validation"
+            )
+            adapter_results = [
+                replace(item, status="output_rejected", error_message=validation_error)
+                if item.method_name == winner else item for item in adapter_results
+            ]
+            winner = None
+    elif winner and promote:
         src_dir = staging_root / winner
         dst_dir = staging_root / WINNER_DIR_NAME
         if src_dir.is_dir():
             _promote(src_dir, dst_dir)
-            if options.omit_images:
-                validate_image_free(dst_dir)
             winner_staging_dir = dst_dir
             promoted = True
     elif winner:
@@ -292,6 +330,7 @@ def run_full_tournament(
         promoted=promoted,
         escalated=False if audit_result is None else audit_result.escalated,
         options=options,
+        output_validation_error=validation_error,
     )
 
 
@@ -304,6 +343,23 @@ def _promote(src: Path, dst: Path) -> None:
     if dst.exists():
         shutil.rmtree(dst)
     shutil.copytree(src, dst)
+
+
+def _validated_strict_output(src: Path, pin: dict[str, str], promote: bool) -> Path:
+    validate_image_free(src)
+    if "index.md" not in pin or inventory(src) != pin:
+        raise ValueError("Strict output does not match the selected candidate")
+    if not promote:
+        return src
+    dst = src.parent / WINNER_DIR_NAME
+    with TemporaryDirectory(prefix="verified-", dir=src.parent) as scratch:
+        sealed = Path(scratch) / "candidate"
+        shutil.copytree(src, sealed)
+        validate_image_free(sealed)
+        if inventory(sealed) != pin:
+            raise ValueError("Promoted output does not match the selected candidate")
+        publish_directory(sealed, dst)
+    return dst
 
 
 def _resolve_judge_settings(

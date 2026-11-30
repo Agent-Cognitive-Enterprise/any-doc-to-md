@@ -46,6 +46,9 @@ def apply_fix_extensions(
         remove_path(fixed_file)
         return
 
+    # Restore the raw adapter output byte-for-byte: a text-mode rewrite would
+    # change its line endings and stale the paragraph-repair input fingerprint.
+    original_bytes = index_md.read_bytes()
     original_text = index_md.read_text(encoding="utf-8")
 
     had_trusted_candidate = paragraph_repair_candidate_is_current(adapter_staging_dir)
@@ -99,7 +102,7 @@ def apply_fix_extensions(
             else:
                 index_md.write_text(current_text, encoding="utf-8")
     finally:
-        index_md.write_text(original_text, encoding="utf-8")
+        index_md.write_bytes(original_bytes)
 
     # Clear the slot type-agnostically (file/symlink/stale directory) before
     # promoting the chosen text, so a stale non-file slot cannot survive or make

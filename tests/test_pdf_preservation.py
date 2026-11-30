@@ -202,8 +202,8 @@ def test_side_navigation_is_audited_without_removing_body_labels(tmp_path):
 
 def test_release_version_and_changelog_are_consistent():
     root = Path(__file__).resolve().parents[1]
-    project = tomllib.loads((root / "pyproject.toml").read_text())
-    changelog = (root / "CHANGELOG.md").read_text()
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     latest_release = next(
         line for line in changelog.splitlines()
         if line.startswith("## ") and line != "## Unreleased"

@@ -9,8 +9,11 @@ from tempfile import TemporaryDirectory
 from anydoc2md._publish_directory import publish_directory
 from anydoc2md.extraction import ExtractionOptions
 from anydoc2md.format_converters._pdf_extract import VISUAL_RECEIPT
+from anydoc2md.format_converters._pdf_scientific import QUALITY_FILE
+from anydoc2md.format_converters._pdf_scientific_geometry import file_sha256
 from anydoc2md.format_converters.tournament.orchestrator import run_full_tournament
-from anydoc2md.output_qa.strict_images import validate_image_free
+from anydoc2md.output_qa.scientific_reconstruction import expression_operands
+from anydoc2md.output_qa.strict_images import read_strict_sidecar, validate_image_free
 from anydoc2md.settings import AUDIT_MODE_LIGHT
 
 _RESULT = "anydoc2md-result.json"
@@ -48,15 +51,14 @@ def convert_isolated(
             if not options.omit_images and (winner / "images").is_dir():
                 shutil.copytree(winner / "images", publish / "images")
         payload = result.to_dict()
-        quality = [
-            item.staging_dir / "scientific-quality.json"
-            for item in result.adapter_results
-            if item.succeeded
-            and (item.staging_dir / "scientific-quality.json").is_file()
-        ]
-        if quality:
-            shutil.copyfile(quality[0], publish / "scientific-quality.json")
-        payload["diagnostic_completed"] = bool(quality)
+        payload["contract"] = "strict-tournament-1"
+        # Judge prose and remediation details are API diagnostics, not publishable strict artifacts.
+        payload["judge_verdict"] = payload["remediation_plan"] = None
+        for row in payload["audit_history"]:
+            row.pop("verdict")
+        payload["diagnostic_completed"] = False
+        if options.scientific and result.output_validation_error is None:
+            _publish_diagnostic(result, publish, payload)
         if staging is None:
             payload["winner_staging_dir"] = None
             for item in payload["adapter_results"]:
@@ -65,12 +67,61 @@ def convert_isolated(
         if options.omit_images:
             validate_image_free(
                 publish,
-                frozenset(
-                    {"index.md", _RESULT, "scientific-quality.json", VISUAL_RECEIPT}
-                ),
+                frozenset({"index.md", _RESULT, QUALITY_FILE, VISUAL_RECEIPT}),
             )
         publish_directory(publish, destination)
         return payload
+
+
+def _publish_diagnostic(result, destination: Path, payload: dict) -> None:
+    for item, row in zip(
+        result.adapter_results, payload["adapter_results"], strict=True
+    ):
+        if item.status != "ok":
+            continue
+        try:
+            validate_image_free(item.staging_dir)
+            path = item.staging_dir / QUALITY_FILE
+            raw = path.read_bytes()
+            quality = read_strict_sidecar(path, raw)
+            _verify_diagnostic_binding(quality, item.markdown_path)
+        except (OSError, ValueError) as exc:
+            reason = (
+                str(exc)
+                if isinstance(exc, ValueError)
+                else "Scientific diagnostic is incomplete"
+            )
+            row.update(status="output_rejected", error_message=reason)
+            payload["output_validation_error"] = reason
+            return
+        (destination / QUALITY_FILE).write_bytes(raw)
+        payload["diagnostic_completed"] = True
+        return
+
+
+def _verify_diagnostic_binding(quality: dict, markdown: Path) -> None:
+    if quality["diagnostic_markdown_sha256"] != file_sha256(markdown):
+        raise ValueError("Scientific receipt does not match staged diagnostic Markdown")
+    size = markdown.stat().st_size
+    with markdown.open("rb") as source:
+        for check in quality["reference_checks"]:
+            reconstruction = check.get("reconstruction")
+            if reconstruction is None:
+                continue
+            start, end = reconstruction["literal_output_range"]
+            if end > size or end - start > 128:
+                raise ValueError(
+                    "Scientific reconstruction has an invalid staged byte range"
+                )
+            source.seek(start)
+            literal = "".join(source.read(end - start).decode("utf-8").split())
+            kind = reconstruction["kind"]
+            left, right = expression_operands(kind, reconstruction["expression"])
+            separator = "" if kind == "raised_power" else "=\u0338"
+            if literal != left + separator + right:
+                raise ValueError(
+                    "Scientific reconstruction operands do not match staged Markdown"
+                )
 
 
 def _require_available(destination: Path) -> None:

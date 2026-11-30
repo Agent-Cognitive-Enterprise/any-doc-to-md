@@ -16,6 +16,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from threading import Lock
 from types import ModuleType
 
 from anydoc2md.extraction import DEFAULT_EXTRACTION, ExtractionOptions, supports_options
@@ -85,6 +86,7 @@ def run_tournament(
         return []
     worker_count = max(1, min(max_workers, len(names)))
     results: list[AdapterResult] = []
+    staging_locks = {name: Lock() for name in names}
 
     def _run_one(name: str) -> AdapterResult:
         staging_dir = staging_root / name
@@ -98,13 +100,24 @@ def run_tournament(
                 return error_result(name, module.METHOD_VERSION, "", staging_dir, 0,
                                     "Extraction options not qualified", status="incompatible")
             return module.run(source_path, staging_dir, timeout_s=timeout_s, options=options)
-        prepare_adapter_run_output_slot(staging_dir)
+        with staging_locks[name]:
+            prepare_adapter_run_output_slot(staging_dir)
         module = _load_adapter(name)
         try:
             return module.run(source_path, staging_dir, timeout_s=timeout_s)
         except TypeError:
             # Backward compatibility for adapters that haven't been updated yet.
             return module.run(source_path, staging_dir)
+
+    if options.scientific:
+        # The scientific child has its own hard deadline and is reaped before
+        # returning. Do not race the supervisor against a thread-pool deadline.
+        for name in names:
+            result = _run_one(name)
+            if not result.succeeded:
+                clear_failed_adapter_output(staging_root / name)
+            results.append(result)
+        return results
 
     wall_timeout = timeout_s + _THREAD_GRACE_S
     completed_names: set[str] = set()
@@ -146,7 +159,9 @@ def run_tournament(
 
     for name in names:
         if name not in completed_names:
-            clear_failed_adapter_output(staging_root / name)
+            # Startup and timeout cleanup otherwise race on Windows directory handles.
+            with staging_locks[name]:
+                clear_failed_adapter_output(staging_root / name)
             results.append(error_result(
                 name, "unknown", "",
                 staging_root / name, int(wall_timeout * 1000),
