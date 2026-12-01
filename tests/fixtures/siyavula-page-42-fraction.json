@@ -1,0 +1,28 @@
+{
+  "contract": "scientific-source-reference-1",
+  "annotation_version": 1,
+  "source_sha256": "6bdab4c0a7a205b72086fb7831d7ce7b5fa16a1b14797f3fcc4f282772bd10f5",
+  "witnesses": [
+    {
+      "id": "p42-first-displayed-fraction",
+      "page": 4,
+      "bbox": [255, 242, 292, 273],
+      "expected": "x2 + 3x\n\nx + 3",
+      "evidence_type": "rendered_source",
+      "annotation": "Transcription from retained reference-page-42.png (SHA-256 358180eb7569c17c567c6a9f788dcaca44e3e1c671c7bb75dfffa4ed1473cb4a), original physical page 42. The first standalone display after 'For example,' is a single fraction, not the later equality chain. Literal text pins the two unchanged extracted blocks separately.",
+      "interpretation": "The top line is x squared plus 3x. The bottom line is x plus 3. One full-width bar groups both complete operands.",
+      "qualifiers": ["This witness does not include the later simplification steps or their domain restriction."],
+      "relationships": ["The raised 2 belongs to the first x.", "The whole top line is above one division bar and the whole lower line is below it."],
+      "structure": {
+        "contract": "scientific-fraction-reference-1",
+        "kind": "fraction",
+        "tree": {
+          "kind": "fraction",
+          "bar_bbox": [257.2, 259.8, 290.3, 259.8],
+          "numerator": {"kind": "glyph_run", "tokens": ["x^{2}", "+", "3", "x"], "bbox": [256, 243, 291, 258]},
+          "denominator": {"kind": "glyph_run", "tokens": ["x", "+", "3"], "bbox": [261, 261, 286, 272]}
+        }
+      }
+    }
+  ]
+}

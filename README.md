@@ -809,6 +809,8 @@ Markdown. See the [scientific profile and qualification limits](docs/specs/scien
 
 `--reconstruct-math --scientific-reference FILE` can add a narrow,
 independently witnessed expression to the scientific quality receipt.
+Supported diagnostic shapes include bounded polynomials and stacked
+fractions with explicit glyph and painted-bar ownership.
 It requires `--no-images --scientific` and never makes a candidate
 eligible. See [the supported shapes and limits](docs/specs/scientific-adversarial-remediation.md).
 Supported regional witnesses include bounded grouped polynomials with

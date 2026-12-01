@@ -1,10 +1,13 @@
 """Closed schemas for native strict output receipts (not general JSON sanitisation)."""
 
+import math
 import re
+import sys
 
 from anydoc2md.output_qa.scientific_polynomial import parse_expression
 from anydoc2md.output_qa.strict_media import has_encoded_media
 from anydoc2md.scientific_budget import ScientificBudget
+from anydoc2md.output_qa.scientific_fraction_evidence import fraction_source_parts
 from anydoc2md.output_qa.scientific_reconstruction import valid_expression
 
 def fields(value, required: str, optional: str = "") -> bool:
@@ -145,6 +148,7 @@ def _quality(value) -> bool:
         )
         and value["contract"] == "scientific-quality-3"
         and value["consumer_eligible"] is False
+        and _diagnostic_verdicts(value)
         and _digest(value["source_sha256"])
         and _digest(value["diagnostic_markdown_sha256"])
         and (value["reference_sha256"] is None or _digest(value["reference_sha256"]))
@@ -169,6 +173,53 @@ def _quality(value) -> bool:
             value["statistics"],
             "page_count geometry_peak_page_json_bytes elapsed_ms image_bytes_exported page_renders",
             "regions_bytes region_count",
+        )
+        and _statistics(value["statistics"])
+    )
+
+
+_VERDICTS = frozenset({"PASS", "FAIL", "NOT VERIFIED"})
+_DOCUMENT_VERDICTS = {
+    "execution": "PASS",
+    "structure": "NOT VERIFIED",
+    "image_fidelity": "NOT APPLICABLE",
+    "disposition": "diagnostic_only",
+    "reason": "scientific_document_coverage_not_verified",
+}
+
+
+def _diagnostic_verdicts(value) -> bool:
+    # Verdicts are closed tokens, and the document-level ones are fixed by the
+    # diagnostic-only contract or derived from the rows, never asserted.
+    rows = value["reference_checks"]
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        return False
+    if any(
+        type(row.get(key, "NOT VERIFIED")) is not str
+        or row.get(key, "NOT VERIFIED") not in _VERDICTS
+        for row in rows
+        for key in ("status", "mapping", "literal", "structural")
+    ):
+        return False
+    fidelity = "FAIL" if any(row.get("status") == "FAIL" for row in rows) else "NOT VERIFIED"
+    return value["scientific_fidelity"] == fidelity and all(
+        value[key] == expected for key, expected in _DOCUMENT_VERDICTS.items()
+    )
+
+
+def _statistics(value) -> bool:
+    # Counts are non-negative ints; wall time is the one unreplayed field, so
+    # it must at least be a finite non-negative number, not free text.
+    elapsed = value["elapsed_ms"]
+    return (
+        # Finite means representable as a float64, so consumers never read
+        # Infinity; comparing against float max cannot overflow for big ints.
+        (type(elapsed) is int or (type(elapsed) is float and math.isfinite(elapsed)))
+        and 0 <= elapsed <= sys.float_info.max
+        and all(
+            type(item) is int and item >= 0
+            for key, item in value.items()
+            if key != "elapsed_ms"
         )
     )
 
@@ -237,6 +288,12 @@ def _indices(value, size: int) -> bool:
 
 def _mapped_reconstruction(quality, row) -> bool:
     item = row["reconstruction"]
+    if isinstance(item, dict) and item.get("kind") == "fraction":
+        try:
+            fraction_source_parts(quality, row)
+        except ValueError:
+            return False
+        return _digest(quality["reference_sha256"])
     if not _reconstruction(item):
         return False
     glyphs = [tuple(glyph) for glyph in item["glyph_ids"]]

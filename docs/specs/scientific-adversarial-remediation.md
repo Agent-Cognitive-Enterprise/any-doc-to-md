@@ -87,9 +87,94 @@ The test verifies the eight-page input digest. Physical page 41 maps to
 subset page 3; only that expression is verified, and the scientific run
 still withholds published Markdown and consumer eligibility.
 
+### Bounded fraction witness (0.7.0)
+
+`scientific-fraction-reference-1` is a structural annotation inside the
+unchanged source-reference envelope. It separately specifies the rendered
+bar footprint, ordered numerator and denominator subtrees, and each
+glyph run's tokens and source bounds. The annotation is not an input
+to segmentation. The parser searches the witnessed rectangle using
+visible glyph ink and page-local paint operations; it accepts a single
+thin, dark opaque stroked line or filled rectangle as a bar only if both operands
+are close, centered, nonoverlapping and independently parseable.
+Every in-region glyph and drawing must be accounted for. Nested bars
+must fit strictly inside their parent's horizontal span. Conflicting
+layouts, unsupported paint, table-rule intersections, clipping that
+cannot be cleared by paint-prefix evidence, and malformed nesting
+produce no reconstruction. Geometry alone does not certify the
+purpose of an isolated line between two rows; a source annotation is
+required even when the geometry is unambiguous. White, transparent,
+dashed or combined fill-and-stroke paths are not eligible. Dark paint
+is a conservative filter, not proof of background contrast or a
+replacement for the retained source render.
+
+The `scientific-fraction-reconstruction-2` object in `scientific-quality-3`
+binds one source/page, ordered UTF-8 output ranges, glyph IDs, and
+recursive bar sequence numbers plus bounds. Indexed glyph bounds bind
+each leaf to the side of its bar; its tokens preserve raised attachments.
+Standalone receipt validation establishes consistency of the supplied
+geometry, not its authenticity. Isolated CLI readback also checks the
+staged literal bytes, the source and reference digests, and the tree
+against the annotation pinned by the parent before conversion. Before
+publishing a receipt with any fraction witness row, whatever verdicts
+that row reports, the parent runs a
+fresh, supervised worker from that source identity and a private copy
+of the pinned annotation. It compares the rederived witness and
+Markdown digest, not the first worker's reported geometry alone.
+The comparison is type-exact (canonical JSON, so `true` is not `1`
+and `4.0` is not `4`) and covers the whole receipt except wall-clock
+`statistics.elapsed_ms`: every witness row, including non-fraction
+rows, plus pages, regions, options, versions and provenance.
+This checks tampered staging independently; it does not use an
+independent PDF engine, establish pixel-level contrast, or sandbox
+compromised processes running as the same OS user.
+Structural verification runs even without `--reconstruct-math`; that
+switch controls whether the reconstruction is recorded. In
+verification-only mode, supplemental paint-prefix evidence is used
+only for the fraction comparison. The ordinary page risk regions and
+other witnesses use the unaltered evidence view. No fraction LaTeX is
+written to Markdown or qualified for distribution.
+
+The replay uses the same page, geometry, scratch, receipt and worker
+memory limits, and only the time remaining after the first pass.
+Invalid, unreadable, oversized or source-mismatched references are
+reported before launch, with CLI exit 2. Replay refusal withholds the
+diagnostic and leaves an error in the result receipt.
+Because every fraction row is replayed, any run with a fraction
+annotation converts the whole document twice; on inputs whose first
+pass uses more than about half the time budget the replay is refused.
+
+Strict receipt validation closes row verdicts (`status`, `mapping`,
+`literal`, `structural`) to `PASS`, `FAIL` and `NOT VERIFIED`. The
+document-level `execution`, `structure`, `image_fidelity`, `disposition`
+and `reason` must equal the diagnostic-only values, and
+`scientific_fidelity` must be `FAIL` exactly when a row failed.
+Statistics counts must be non-negative integers and `elapsed_ms` a
+non-negative number representable as a finite float64; `elapsed_ms` is the one field the replay
+does not compare. Receipts without any fraction witness are not
+replayed at all, so all their fields (rows, pages, regions, options,
+versions and provenance) remain worker-reported, subject only to the
+strict schema. Executable provenance is part of the comparison, so a
+source-tree change between the two runs (or a timed-out `git` probe
+in one of them) refuses publication rather than mixing evidence.
+
+Limits: 80 glyphs per witness, depth 3, at most 7 bars and 64 fraction
+annotations per input. The existing worker time, memory, page items,
+geometry bytes, receipt and scratch budgets are unchanged. This is not
+automatic detection beyond annotated regions, general PDF clipping
+equivalence, table reconstruction, or whole-document qualification.
+The overlapping equation chain later on physical page 42 is not covered.
+
+Permanent retained-document gate: set
+`ADTM_SIYAVULA_DEVELOPMENT_PDF` to the sealed eight-page PDF and run
+`python -m pytest -q tests/test_scientific_polynomial.py tests/test_scientific_fraction.py`.
+Physical pages 41 and 42 map to subset pages 3 and 4. Generated PDFs
+cover both fraction paint forms and nesting without the retained source.
+
 `scientific-quality-3` distinguishes raw extraction, mapping, literal
 and structural status. After all three regional checks pass, optional
-`--reconstruct-math` records `scientific-reconstruction-1`, including
+`--reconstruct-math` records `scientific-reconstruction-1` (or
+`scientific-fraction-reconstruction-2` for fractions), including
 the checked LaTeX expression and its source basis. Markdown in staging
 remains literal; the expression goes only in the quality receipt.
 Document coverage and consumer eligibility remain withheld. An exit 1

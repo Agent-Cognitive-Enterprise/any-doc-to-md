@@ -5,6 +5,7 @@ import re
 import shutil
 import time
 from collections import defaultdict
+from contextlib import closing
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
@@ -22,7 +23,8 @@ from anydoc2md.format_converters._pdf_scientific_geometry import (
 from anydoc2md.output_qa.scientific_reference import (
     MATH_CONTRACT,
     compare_witness,
-    load_references,
+    parse_references,
+    read_reference_bytes,
 )
 from anydoc2md.output_qa.scientific_reconstruction import diagnostic_expression
 from anydoc2md.format_converters._pdf_scientific_geometry import block_text as source_block_text
@@ -43,14 +45,24 @@ def write_diagnostic(source: Path, directory: Path, options: ExtractionOptions) 
     by_page = defaultdict(list)
     reference_digest = None
     if options.reference is not None:
-        if options.reference.stat().st_size > min(budget.receipt_bytes // 4, 256 * 1024):
-            raise ResourceExceeded("scientific reference byte limit exceeded")
-        witnesses, reference_digest = load_references(options.reference, source_digest)
+        reference = read_reference_bytes(options.reference, budget.receipt_bytes)
+        witnesses, reference_digest = parse_references(reference, source_digest)
         for witness in witnesses:
             by_page[witness.page].append(witness)
     checks, pages = [], []
+    fraction_pages = {page for page, refs in by_page.items() if any(
+        ref.structure and ref.structure.kind == "fraction" for ref in refs
+    )}
     peak_geometry = region_count = 0
-    with TemporaryFile(dir=directory) as regions, (directory / "index.md").open("wb") as output:
+    supplemental = iter_geometry(
+        source, source_digest, budget, certify_prefix=True,
+        page_numbers=fraction_pages if not options.reconstruct else (),
+    )
+    with (
+        closing(supplemental),
+        TemporaryFile(dir=directory) as regions,
+        (directory / "index.md").open("wb") as output,
+    ):
         for geometry in iter_geometry(source, source_digest, budget, certify_prefix=options.reconstruct):
             number = geometry["page"]
             pages.append(
@@ -62,10 +74,8 @@ def write_diagnostic(source: Path, directory: Path, options: ExtractionOptions) 
             )
             peak_geometry = max(
                 peak_geometry,
-                len(json.dumps(geometry, ensure_ascii=False).encode("utf-8")),
+                _geometry_size(geometry, budget),
             )
-            if peak_geometry > budget.page_geometry_bytes:
-                raise ResourceExceeded("scientific serialized page geometry limit exceeded")
             start = output.tell()
             content, blocks = _protected_page(geometry, start)
             output.write(content)
@@ -74,10 +84,23 @@ def write_diagnostic(source: Path, directory: Path, options: ExtractionOptions) 
                 region_count += 1
                 if regions.tell() > budget.receipt_bytes:
                     raise ResourceExceeded("scientific region receipt limit exceeded")
+            fraction_geometry, fraction_blocks = geometry, blocks
+            if not options.reconstruct and number in fraction_pages:
+                fraction_geometry = next(supplemental)
+                peak_geometry = max(peak_geometry, _geometry_size(fraction_geometry, budget))
+                rechecked, fraction_blocks = _protected_page(fraction_geometry, start)
+                if rechecked != content or fraction_geometry["page"] != number:
+                    raise ValueError("Scientific fraction visibility did not preserve page mapping")
             for ref in by_page.pop(number, ()):
-                check = compare_witness(ref, blocks, content, offset=start)
-                if options.reconstruct:
+                is_fraction = ref.structure and ref.structure.kind == "fraction"
+                check = compare_witness(
+                    ref, fraction_blocks if is_fraction else blocks, content, offset=start,
+                    geometry=fraction_geometry if is_fraction else geometry,
+                )
+                if options.reconstruct and "reconstruction" not in check:
                     check["reconstruction"] = diagnostic_expression(ref, check, blocks, source_digest)
+                if not options.reconstruct:
+                    check.pop("reconstruction", None)
                 checks.append(check)
             if output.tell() + regions.tell() * 2 > budget.scratch_bytes:
                 raise ResourceExceeded("scientific scratch byte limit exceeded")
@@ -92,6 +115,13 @@ def write_diagnostic(source: Path, directory: Path, options: ExtractionOptions) 
             source_digest, reference_digest, pages, checks, peak_geometry,
             round((time.perf_counter() - started) * 1000, 3), region_count,
         ), regions, options)
+
+
+def _geometry_size(geometry, budget) -> int:
+    size = len(json.dumps(geometry, ensure_ascii=False).encode("utf-8"))
+    if size > budget.page_geometry_bytes:
+        raise ResourceExceeded("scientific serialized page geometry limit exceeded")
+    return size
 
 
 def _encoded(value) -> bytes:

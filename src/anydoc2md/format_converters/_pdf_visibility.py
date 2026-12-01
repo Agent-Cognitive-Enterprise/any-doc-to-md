@@ -56,7 +56,7 @@ class Spatial:
                 yield item
 
 
-def attach_paint(page, blocks, log, clipping: bool, *, certify_prefix=False) -> list[dict]:
+def attach_paint(page, blocks, log, clipping: bool, *, certify_prefix=False):
     traces = [
         {
             key: trace[key]
@@ -120,7 +120,7 @@ def attach_paint(page, blocks, log, clipping: bool, *, certify_prefix=False) -> 
                         overpaint,
                         bounds,
                     )
-    return traces
+    return traces, bounds
 
 
 @dataclass(frozen=True)

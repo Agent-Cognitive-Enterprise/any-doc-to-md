@@ -8,6 +8,38 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 _(nothing yet)_
 
+## 0.7.0 — 2026-12-01
+
+### Added
+
+- Independently annotated stacked fractions can now be reconstructed in
+  scientific receipts. A bounded tree records the source bar, numerator,
+  denominator, and owned glyphs, including supported nested fractions.
+  Original diagnostic Markdown and publication eligibility are unchanged.
+
+### Fixed
+
+- Fraction readback binds operand bounds to indexed glyphs and checks
+  the isolated worker's interpretation against the parent-pinned source
+  annotation. White or transparent paint and mixed fill/stroke rules
+  cannot qualify as bars.
+- Fraction structure is verified with or without `--reconstruct-math`,
+  which controls receipt emission only.
+- The isolated CLI replays claimed fraction passes from pinned inputs
+  under the worker budgets. Verification-only annotations leave ordinary
+  risk regions unchanged, and pin failures report their cause.
+- Every fraction witness row is replayed before publication, so staged
+  status-only or literal-only PASS claims and disguised failures are
+  refused. Runs with a fraction annotation always pay one replay.
+  The replay comparison is type-exact and covers the whole receipt
+  except wall-clock `elapsed_ms`: every witness row, page, risk region,
+  option, version and provenance field.
+- Scientific quality receipts accept only `PASS`, `FAIL` or `NOT VERIFIED`
+  as row verdicts. Document-level verdicts must equal the diagnostic-only
+  values, and `scientific_fidelity` must match the row failures.
+  Statistics counts must be non-negative integers and `elapsed_ms` a
+  non-negative number representable as a finite float64.
+
 ## 0.6.0 — 2026-12-01
 
 ### Added

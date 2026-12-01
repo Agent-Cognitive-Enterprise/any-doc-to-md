@@ -7,7 +7,10 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from anydoc2md.output_qa.scientific_fraction import MAX_WITNESSES
+from anydoc2md.output_qa.scientific_fraction_evidence import AuthoredFraction, check_fraction
 from anydoc2md.output_qa.scientific_structure import Structure, check_structure, load_structure
+from anydoc2md.scientific_budget import ResourceExceeded
 
 REFERENCE_CONTRACT = "scientific-source-reference-1"
 MATH_CONTRACT = "scientific-math-latex-1"
@@ -25,11 +28,23 @@ class Witness:
     interpretation: str
     qualifiers: tuple[str, ...]
     relationships: tuple[str, ...]
-    structure: Structure | None = None
+    structure: Structure | AuthoredFraction | None = None
 
 
 def load_references(path: Path, source_sha256: str) -> tuple[list[Witness], str]:
-    content = path.read_bytes()
+    return parse_references(path.read_bytes(), source_sha256)
+
+
+def read_reference_bytes(path: Path, receipt_bytes: int) -> bytes:
+    limit = min(receipt_bytes // 4, 256 * 1024)
+    with path.open("rb") as stream:
+        content = stream.read(limit + 1)
+    if len(content) > limit:
+        raise ResourceExceeded(f"Scientific reference byte limit exceeded ({limit} bytes)")
+    return content
+
+
+def parse_references(content: bytes, source_sha256: str) -> tuple[list[Witness], str]:
     data = json.loads(content)
     if not isinstance(data, dict) or data.get("contract") != REFERENCE_CONTRACT:
         raise ValueError("Unsupported scientific reference contract")
@@ -42,6 +57,12 @@ def load_references(path: Path, source_sha256: str) -> tuple[list[Witness], str]
     witnesses = [_witness(row) for row in data["witnesses"]]
     if not witnesses or len({w.identity for w in witnesses}) != len(witnesses):
         raise ValueError("Scientific witness IDs must be distinct and non-empty")
+    fractions = [w for w in witnesses if isinstance(w.structure, AuthoredFraction)]
+    if len(fractions) > MAX_WITNESSES:
+        raise ValueError("Scientific fraction witness limit exceeded")
+    if any(a.page == b.page and _overlaps(a.bbox, b.bbox)
+           for i, a in enumerate(fractions) for b in fractions[i + 1:]):
+        raise ValueError("Overlapping fraction witness regions")
     return witnesses, hashlib.sha256(content).hexdigest()
 
 
@@ -93,7 +114,7 @@ def _witness(row: dict) -> Witness:
 
 
 def compare_witness(
-    witness: Witness, blocks: list[dict], output: bytes, *, offset: int = 0
+    witness: Witness, blocks: list[dict], output: bytes, *, offset: int = 0, geometry=None
 ) -> dict:
     matched = [row for row in blocks if _overlaps(witness.bbox, row["bbox"])]
     ranges = [row["output_range"] for row in matched]
@@ -115,14 +136,21 @@ def compare_witness(
         }
     literal = compare_ranges(witness.expected, ranges, output, offset=offset)
     mapped = literal["status"] != "NOT VERIFIED"
-    structural = check_structure(witness.structure, matched) if mapped and witness.structure else "NOT VERIFIED"
+    structural, extra = "NOT VERIFIED", {}
+    if mapped and isinstance(witness.structure, AuthoredFraction):
+        structural, reconstruction = check_fraction(witness, matched, geometry, literal["status"])
+        extra["reconstruction"] = reconstruction
+        if literal["status"] == "PASS" and structural == "NOT VERIFIED":
+            extra.update(status="NOT VERIFIED", reason="fraction_structure_unresolved")
+    elif mapped and witness.structure:
+        structural = check_structure(witness.structure, matched)
     return result | literal | {
         "status": "FAIL" if structural == "FAIL" else literal["status"],
         "reason": "structural_relationship_mismatch" if structural == "FAIL" else literal["reason"],
         "mapping": "PASS" if mapped else "NOT VERIFIED",
         "literal": literal["status"],
         "structural": structural,
-    }
+    } | extra
 
 
 def compare_ranges(

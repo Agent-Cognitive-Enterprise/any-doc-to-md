@@ -14,7 +14,7 @@ from anydoc2md.scientific_budget import ResourceExceeded, ScientificBudget
 
 
 def run_scientific_worker(
-    source: Path, target: Path, options: ExtractionOptions, timeout: int
+    source: Path, target: Path, options: ExtractionOptions, timeout: float
 ) -> None:
     payload = asdict(options)
     payload["reference"] = (

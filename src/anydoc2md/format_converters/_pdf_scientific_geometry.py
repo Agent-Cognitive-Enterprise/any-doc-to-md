@@ -7,7 +7,7 @@ from pathlib import Path
 import fitz
 
 from anydoc2md.format_converters._pdf_paint import VISUAL_PAINT
-from anydoc2md.format_converters._pdf_visibility import attach_paint
+from anydoc2md.format_converters._pdf_visibility import attach_paint, contains
 from anydoc2md.scientific_budget import ResourceExceeded, ScientificBudget
 
 GEOMETRY_CONTRACT = "scientific-pdf-geometry-2"
@@ -30,15 +30,18 @@ def file_sha256(path: Path) -> str:
 
 
 def iter_geometry(
-    source: Path, digest: str | None = None, budget: ScientificBudget | None = None, *, certify_prefix=False
+    source: Path, digest: str | None = None, budget: ScientificBudget | None = None, *,
+    certify_prefix=False, page_numbers=None,
 ):
     """Yield one page of raw glyphs and paint evidence in PDF extraction order."""
     digest = digest or file_sha256(source)
     with fitz.open(source) as document:
         if budget and len(document) > budget.pages:
             raise ResourceExceeded("scientific page limit exceeded")
-        for number, page in enumerate(document, 1):
-            yield _capture(page, number, digest, budget, certify_prefix=certify_prefix)
+        numbers = range(1, len(document) + 1) if page_numbers is None else sorted(page_numbers)
+        for number in numbers:
+            if 1 <= number <= len(document):
+                yield _capture(document[number - 1], number, digest, budget, certify_prefix=certify_prefix)
 
 
 def _capture(page, number: int, digest: str, budget: ScientificBudget | None, *, certify_prefix=False) -> dict:
@@ -55,6 +58,10 @@ def _capture(page, number: int, digest: str, budget: ScientificBudget | None, *,
         count += sum(len(s["chars"]) for b in blocks for line in b["lines"] for s in line["spans"])
         if count > budget.page_items:
             raise ResourceExceeded("scientific page complexity limit exceeded")
+    clips = [tuple(path["scissor"]) for path in raw_drawings if path["type"] == "clip"]
+    traces, visibility = attach_paint(
+        page, blocks, log, bool(clips) or _has_unresolved_clip(page), certify_prefix=certify_prefix,
+    )
     drawings = [
         {
             "seqno": path["seqno"],
@@ -62,13 +69,14 @@ def _capture(page, number: int, digest: str, budget: ScientificBudget | None, *,
             "bbox": tuple(path["rect"]),
             "width": path.get("width"),
             "items": [_drawing_item(item) for item in path["items"]],
+            "bar_paint": (
+                (not visibility.uncertain or path["seqno"] < visibility.prefix)
+                and contains(visibility.crop, tuple(path["rect"]))
+                and _supported_bar_paint(path)
+            ),
         }
         for path in raw_drawings if path["type"] in {"f", "s", "fs"}
     ]
-    clips = [tuple(path["scissor"]) for path in raw_drawings if path["type"] == "clip"]
-    traces = attach_paint(
-        page, blocks, log, bool(clips) or _has_unresolved_clip(page), certify_prefix=certify_prefix,
-    )
     paint = [(kind, bbox) for kind, bbox in log if kind in VISUAL_PAINT]
     return {
         "contract": GEOMETRY_CONTRACT,
@@ -84,6 +92,20 @@ def _capture(page, number: int, digest: str, budget: ScientificBudget | None, *,
         "transformation_matrix": tuple(page.transformation_matrix),
         "adapter_dependency": fitz.VersionBind,
     }
+
+
+def _supported_bar_paint(path) -> bool:
+    # Dark, opaque, single-mode paint only. This is not a background/contrast
+    # measurement; the source-render annotation must still identify the bar.
+    if path["type"] == "s":
+        color = path.get("color")
+        opaque = path.get("stroke_opacity") == 1 and path.get("dashes") == "[] 0" and path.get("width", 0) > 0
+    elif path["type"] == "f":
+        color = path.get("fill")
+        opaque = path.get("fill_opacity") == 1
+    else:
+        return False
+    return bool(opaque and color and len(color) in (1, 3) and all(0 <= channel <= 0.15 for channel in color))
 
 
 def _has_unresolved_clip(page) -> bool:

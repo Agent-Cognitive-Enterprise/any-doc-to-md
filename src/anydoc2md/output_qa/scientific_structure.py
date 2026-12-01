@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 
+from anydoc2md.output_qa.scientific_fraction_evidence import AuthoredFraction, load_fraction
 from anydoc2md.output_qa.scientific_polynomial import compose, parse_glyphs
 
 CONTRACT = "scientific-structure-reference-1"
@@ -15,7 +16,9 @@ class Structure:
     operands: tuple[str, ...]
 
 
-def load_structure(value) -> Structure:
+def load_structure(value) -> Structure | AuthoredFraction:
+    if isinstance(value, dict) and value.get("kind") == "fraction":
+        return load_fraction(value)
     if not isinstance(value, dict) or set(value) != {
         "contract",
         "kind",
