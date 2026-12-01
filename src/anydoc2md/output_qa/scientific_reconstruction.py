@@ -2,6 +2,7 @@
 
 import re
 
+from anydoc2md.output_qa.scientific_polynomial import parse_expression, parse_glyphs
 from anydoc2md.output_qa.scientific_structure import Structure
 
 CONTRACT = "scientific-reconstruction-1"
@@ -31,6 +32,9 @@ def expression_operands(kind, value) -> tuple[str, ...] | None:
 
 
 def valid_expression(kind, value) -> bool:
+    if kind == "polynomial":
+        parsed = parse_expression(value)
+        return bool(parsed and parsed.owners)
     return expression_operands(kind, value) is not None
 
 
@@ -47,8 +51,13 @@ def diagnostic_expression(
         or block["source_literal"] != witness.expected
     ):
         return None
-    expression = render_reference(witness.structure)
-    if not verifies_rendering(witness.structure, expression):
+    polynomial = witness.structure.kind == "polynomial"
+    spatial = parse_glyphs(block["glyphs"]) if polynomial else None
+    if polynomial and (spatial is None or spatial.tokens != witness.structure.operands):
+        return None
+    expression = spatial.expression if spatial is not None else render_reference(witness.structure)
+    valid = valid_expression("polynomial", expression) if polynomial else verifies_rendering(witness.structure, expression)
+    if not valid:
         raise ValueError("Scientific reconstruction failed independent output grammar")
     return {
         "contract": CONTRACT,
@@ -61,4 +70,4 @@ def diagnostic_expression(
         "transformation": "independently_witnessed_latex_1",
         "kind": witness.structure.kind,
         "status": "PASS",
-    }
+    } | ({"power_owners": spatial.owners} if spatial is not None else {})

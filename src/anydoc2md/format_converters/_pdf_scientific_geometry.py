@@ -29,17 +29,19 @@ def file_sha256(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def iter_geometry(source: Path, digest: str | None = None, budget: ScientificBudget | None = None):
+def iter_geometry(
+    source: Path, digest: str | None = None, budget: ScientificBudget | None = None, *, certify_prefix=False
+):
     """Yield one page of raw glyphs and paint evidence in PDF extraction order."""
     digest = digest or file_sha256(source)
     with fitz.open(source) as document:
         if budget and len(document) > budget.pages:
             raise ResourceExceeded("scientific page limit exceeded")
         for number, page in enumerate(document, 1):
-            yield _capture(page, number, digest, budget)
+            yield _capture(page, number, digest, budget, certify_prefix=certify_prefix)
 
 
-def _capture(page, number: int, digest: str, budget: ScientificBudget | None) -> dict:
+def _capture(page, number: int, digest: str, budget: ScientificBudget | None, *, certify_prefix=False) -> dict:
     raw = page.get_text(
         "rawdict", flags=fitz.TEXTFLAGS_RAWDICT & ~fitz.TEXT_PRESERVE_IMAGES
     )
@@ -64,7 +66,9 @@ def _capture(page, number: int, digest: str, budget: ScientificBudget | None) ->
         for path in raw_drawings if path["type"] in {"f", "s", "fs"}
     ]
     clips = [tuple(path["scissor"]) for path in raw_drawings if path["type"] == "clip"]
-    traces = attach_paint(page, blocks, log, bool(clips) or _has_unresolved_clip(page))
+    traces = attach_paint(
+        page, blocks, log, bool(clips) or _has_unresolved_clip(page), certify_prefix=certify_prefix,
+    )
     paint = [(kind, bbox) for kind, bbox in log if kind in VISUAL_PAINT]
     return {
         "contract": GEOMETRY_CONTRACT,

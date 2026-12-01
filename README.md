@@ -811,6 +811,8 @@ Markdown. See the [scientific profile and qualification limits](docs/specs/scien
 independently witnessed expression to the scientific quality receipt.
 It requires `--no-images --scientific` and never makes a candidate
 eligible. See [the supported shapes and limits](docs/specs/scientific-adversarial-remediation.md).
+Supported regional witnesses include bounded grouped polynomials with
+spatially verified single-digit powers. This does not qualify the document.
 In `scientific-quality-3`, `receipt_math_emitted` refers only to the
 receipt. `diagnostic_markdown_sha256` identifies the staged literal
 artifact, not a published `index.md`; use external staging to keep it.

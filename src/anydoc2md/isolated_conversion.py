@@ -13,6 +13,7 @@ from anydoc2md.format_converters._pdf_scientific import QUALITY_FILE
 from anydoc2md.format_converters._pdf_scientific_geometry import file_sha256
 from anydoc2md.format_converters.tournament.orchestrator import run_full_tournament
 from anydoc2md.output_qa.scientific_reconstruction import expression_operands
+from anydoc2md.output_qa.scientific_polynomial import parse_expression
 from anydoc2md.output_qa.strict_images import read_strict_sidecar, validate_image_free
 from anydoc2md.settings import AUDIT_MODE_LIGHT
 
@@ -116,6 +117,11 @@ def _verify_diagnostic_binding(quality: dict, markdown: Path) -> None:
             source.seek(start)
             literal = "".join(source.read(end - start).decode("utf-8").split())
             kind = reconstruction["kind"]
+            if kind == "polynomial":
+                parsed = parse_expression(reconstruction["expression"])
+                if parsed is None or literal.replace("\u2212", "-") != parsed.literal:
+                    raise ValueError("Scientific polynomial does not match staged Markdown")
+                continue
             left, right = expression_operands(kind, reconstruction["expression"])
             separator = "" if kind == "raised_power" else "=\u0338"
             if literal != left + separator + right:

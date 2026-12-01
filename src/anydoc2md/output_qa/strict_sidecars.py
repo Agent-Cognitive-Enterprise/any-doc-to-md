@@ -2,6 +2,7 @@
 
 import re
 
+from anydoc2md.output_qa.scientific_polynomial import parse_expression
 from anydoc2md.output_qa.strict_media import has_encoded_media
 from anydoc2md.scientific_budget import ScientificBudget
 from anydoc2md.output_qa.scientific_reconstruction import valid_expression
@@ -210,6 +211,7 @@ def _reconstruction(value) -> bool:
         fields(
             value,
             "contract source_sha256 page block glyph_ids literal_output_range expression kind status transformation",
+            "power_owners",
         )
         and value["contract"] == "scientific-reconstruction-1"
         and _digest(value["source_sha256"])
@@ -238,14 +240,28 @@ def _mapped_reconstruction(quality, row) -> bool:
     if not _reconstruction(item):
         return False
     glyphs = [tuple(glyph) for glyph in item["glyph_ids"]]
+    if item["kind"] == "polynomial":
+        parsed = parse_expression(item["expression"])
+        owners = item.get("power_owners")
+        geometry_ok = (
+            parsed is not None and len(glyphs) == len(parsed.literal)
+            and isinstance(owners, list) and all(_indices(pair, 2) for pair in owners)
+            and tuple(map(tuple, owners)) == parsed.owners
+            and all(glyph[0] == glyphs[0][0] for glyph in glyphs)
+        )
+    else:
+        geometry_ok = (
+            "power_owners" not in item
+            and len(glyphs) == (2 if item["kind"] == "raised_power" else 4)
+            and all(glyph[:2] == glyphs[0][:2] for glyph in glyphs)
+        )
     return (
-        len(glyphs) == (2 if item["kind"] == "raised_power" else 4)
+        geometry_ok
         and sorted(set(glyphs)) == glyphs
         and item["source_sha256"] == quality["source_sha256"]
         and type(row["page"]) is int
         and item["page"] == row["page"]
         and item["block"] == f"p{item['page']}/b{glyphs[0][0]}"
-        and all(glyph[:2] == glyphs[0][:2] for glyph in glyphs)
         and row["output_ranges"] == [item["literal_output_range"]]
         and all(
             row.get(field) == "PASS"

@@ -51,7 +51,7 @@ def write_diagnostic(source: Path, directory: Path, options: ExtractionOptions) 
     checks, pages = [], []
     peak_geometry = region_count = 0
     with TemporaryFile(dir=directory) as regions, (directory / "index.md").open("wb") as output:
-        for geometry in iter_geometry(source, source_digest, budget):
+        for geometry in iter_geometry(source, source_digest, budget, certify_prefix=options.reconstruct):
             number = geometry["page"]
             pages.append(
                 {

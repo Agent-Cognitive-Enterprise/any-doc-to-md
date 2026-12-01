@@ -1,12 +1,18 @@
 # HANDOFF
 
 ## Current objective
-Owner review and commit of the ADTM 0.5.4 draft (Slices C-H) in
-PRAI's submodule. Main HEAD `293e510d` is unchanged and nothing is
-committed. Slice E, the encoded-media guard residuals, has SABRE
-round-3 APPROVE.
+Review the uncommitted ADTM 0.6.0 polynomial diagnostic in PRAI's
+submodule, based on committed `0f1d145e`. No scientific release or
+Ludus delivery is authorized.
 
 ## Completed in this session
+- Review follow-up: a generated PDF now exercises CLI polynomial
+  reconstruction in the default suite, with an identical-literal
+  baseline-digit negative control. Documented the one-block,
+  multiple-extracted-line allowance.
+- Page 41: corrected shared-paint glyph bounds, proved the clean paint
+  prefix, composed a bounded polynomial from glyph geometry, and matched
+  it against independently annotated source relationships. Receipt only.
 - Slice H (0.5.4):
   - Paragraph-repair fingerprints use raw bytes, writes use
     `newline=""`, and fix extensions restore `index.md` byte-for-byte.
@@ -50,6 +56,10 @@ round-3 APPROVE.
   one unsafe mapping.
 
 ## Current status
+ADTM 0.6.0 draft: 856 local tests passed with the actual development
+witness opted in. The prior isolated 0.6.0 wheel repeated the page 41 diagnostic
+with no qualified winner or consumer eligibility. See
+`docs/progress/20261201.md`.
 Slice F (0.5.3): 835 passed locally and on managed Linux and macOS.
 Windows, default locale: 818 passed, 17 failed, with the same IDs as the
 archived baseline. The earlier environmental failures are resolved.
@@ -91,10 +101,8 @@ The 0.4.1 follow-up's 107-file local seal is `d8847acbd7a57c903bf98b7289cbadaee5
 No independent off-host backup verified.
 
 ## Next step
-Owner review and commit of the 0.5.4 draft. Windows now passes 844,
-so no inherited failures remain. Then qualify more annotated
-expressions and work on portable hard resource ceilings. No holds are
-lifted.
+Review the page 41 evidence against the source-first witness. Do not lift
+the document-level gate or generalize the result to other shapes.
 
 ## Important files
 - src/anydoc2md/output_qa/strict_media.py
@@ -118,4 +126,4 @@ publication. Before updating PRAI's gitlink, the new ADTM commit must
 be made available by the owner.
 
 ## Last updated
-2026-11-30 09:17 UTC
+2026-12-01 05:23 UTC

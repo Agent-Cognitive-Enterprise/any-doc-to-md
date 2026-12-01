@@ -60,6 +60,33 @@ overlay, supported by paint geometry, between two single ASCII operands.
 The whole uniquely mapped block must match its independent literal
 reference. Annotation authorship is not authenticated by the file format.
 
+### Bounded polynomial witness (0.6.0)
+
+`kind: polynomial` extends the structural reference with independently
+transcribed non-space glyphs and grammar tokens. The spatial parser composes
+integer coefficients, variable factors, balanced groups, additive operators
+and a leading equality. It attaches raised single digits only to adjacent
+baseline variables. A candidate must match the reference tokens and the
+entire mapped literal block, not just equivalent algebra. `power_owners`
+records base and exponent positions in the ordered `glyph_ids` list.
+The sidecar and staged Markdown checks refuse inconsistent owners, token
+grammar and literal source bytes.
+
+For an originally uncertain page, the reconstruction profile may replay a
+bounded content prefix before a potential clipping or Form operation. Only
+an exact paint-log and text-trace prefix can clear uncertainty, and later
+overpaint is still checked against the full page. A shared operation's bbox
+is never used as glyph ink when its font traces collectively own multiple
+glyphs. This is not general PDF clipping verification, OCR authentication,
+or a rotation/stack parser.
+
+Run the opt-in real development test with
+`ADTM_SIYAVULA_DEVELOPMENT_PDF=/path/to/sealed/siyavula-scientific-sample.pdf
+python -m pytest -q tests/test_scientific_polynomial.py`.
+The test verifies the eight-page input digest. Physical page 41 maps to
+subset page 3; only that expression is verified, and the scientific run
+still withholds published Markdown and consumer eligibility.
+
 `scientific-quality-3` distinguishes raw extraction, mapping, literal
 and structural status. After all three regional checks pass, optional
 `--reconstruct-math` records `scientific-reconstruction-1`, including
@@ -82,7 +109,7 @@ retains the refusal message. The scratch cap covers the scientific
 worker's own spool, literal output and receipt, not generally all
 external staging copies or unrelated disk consumers.
 
-## Historical and real witnesses
+## Historical and real witnesses (pre-0.6.0)
 
 Recovered delivery files both rehashed locally:
 

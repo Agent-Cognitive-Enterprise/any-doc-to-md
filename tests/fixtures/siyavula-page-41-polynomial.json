@@ -1,0 +1,24 @@
+{
+  "contract": "scientific-source-reference-1",
+  "annotation_version": 1,
+  "source_sha256": "6bdab4c0a7a205b72086fb7831d7ce7b5fa16a1b14797f3fcc4f282772bd10f5",
+  "witnesses": [
+    {
+      "id": "p41-polynomial",
+      "page": 3,
+      "bbox": [209, 110.5, 346, 129.5],
+      "expected": "= (2t + 5p)\n(\n4t2 −10tp + 25p2)",
+      "evidence_type": "rendered_source",
+      "annotation": "Manual transcription of the second displayed line of Step 2, original physical page 41, from the retained page render. The literal field separately pins the uncorrected PDF block bytes.",
+      "interpretation": "The left factor is 2t plus 5p; the second factor retains three signed terms and both raised 2s.",
+      "qualifiers": ["The leading equality is part of the displayed continuation."],
+      "relationships": ["The first raised 2 belongs only to the t after 4.", "The second raised 2 belongs only to the p after 25."],
+      "structure": {
+        "contract": "scientific-structure-reference-1",
+        "kind": "polynomial",
+        "glyphs": ["=", "(", "2", "t", "+", "5", "p", ")", "(", "4", "t", "2", "−", "1", "0", "t", "p", "+", "2", "5", "p", "2", ")"],
+        "operands": ["=", "(", "2", "t", "+", "5", "p", ")", "(", "4", "t^{2}", "-", "1", "0", "t", "p", "+", "2", "5", "p^{2}", ")"]
+      }
+    }
+  ]
+}

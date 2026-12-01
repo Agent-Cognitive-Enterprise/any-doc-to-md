@@ -3,13 +3,15 @@
 import re
 from dataclasses import dataclass
 
+from anydoc2md.output_qa.scientific_polynomial import compose, parse_glyphs
+
 CONTRACT = "scientific-structure-reference-1"
 
 
 @dataclass(frozen=True)
 class Structure:
     kind: str
-    glyphs: tuple[str, str]
+    glyphs: tuple[str, ...]
     operands: tuple[str, ...]
 
 
@@ -45,12 +47,31 @@ def load_structure(value) -> Structure:
         )
     ):
         return Structure(kind, tuple(glyphs), tuple(operands))
+    if kind == "polynomial" and all(
+        isinstance(item, str) for item in (*glyphs, *operands)
+    ):
+        result = compose(tuple(operands))
+        if result and result.owners and tuple(result.literal) == tuple(
+            g.replace("\u2212", "-") for g in glyphs
+        ):
+            return Structure(kind, tuple(glyphs), tuple(operands))
     raise ValueError(
         "Unsupported operands or glyphs in scientific structural reference"
     )
 
 
 def check_structure(expected: Structure, blocks: list[dict]) -> str:
+    if expected.kind == "polynomial":
+        if len(blocks) != 1:
+            return "NOT VERIFIED"
+        glyphs = blocks[0].get("glyphs", ())
+        observed = parse_glyphs(glyphs)
+        if not observed:
+            return "NOT VERIFIED"
+        return "PASS" if (
+            tuple(g["text"] for g in glyphs) == expected.glyphs
+            and observed.tokens == expected.operands
+        ) else "FAIL"
     if len(blocks) != 1 or blocks[0].get("line_count") != 1:
         return "NOT VERIFIED"
     glyphs = blocks[0].get("glyphs", ())

@@ -8,6 +8,21 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 _(nothing yet)_
 
+## 0.6.0 — 2026-12-01
+
+### Added
+
+- The scientific diagnostic profile can verify a bounded polynomial witness
+  from spatial glyph ownership and independently annotated operands. It records
+  LaTeX and exponent-owner pairs in its receipt, never in published Markdown.
+  One mapped PDF block may span multiple extracted lines when its visible
+  glyphs compose a single expression; cross-block assembly is not supported.
+
+### Fixed
+
+- Scientific paint analysis no longer treats a shared paint operation's
+  bounding box as the ink of a one-glyph font trace within that operation.
+
 ## 0.5.4 — 2026-11-30
 
 ### Fixed

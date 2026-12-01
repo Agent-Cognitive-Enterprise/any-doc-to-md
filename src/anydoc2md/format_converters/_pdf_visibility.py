@@ -1,8 +1,10 @@
 """Conservative paint-to-glyph evidence; not a PDF renderer."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from math import floor
+
+from anydoc2md.format_converters._pdf_paint_prefix import certified_prefix
 
 
 def overlap(a, b) -> bool:
@@ -54,7 +56,7 @@ class Spatial:
                 yield item
 
 
-def attach_paint(page, blocks, log, clipping: bool) -> list[dict]:
+def attach_paint(page, blocks, log, clipping: bool, *, certify_prefix=False) -> list[dict]:
     traces = [
         {
             key: trace[key]
@@ -62,6 +64,11 @@ def attach_paint(page, blocks, log, clipping: bool) -> list[dict]:
         }
         for trace in page.get_texttrace()
     ]
+    # A paint operation can be split into multiple font traces. The operation's
+    # bounding box is glyph ink only when the whole operation owns one glyph.
+    glyphs_per_paint = Counter()
+    for trace in traces:
+        glyphs_per_paint[trace["seqno"]] += len(trace["chars"])
     owners = defaultdict(list)
     text = []
     for index, trace in enumerate(traces):
@@ -74,7 +81,7 @@ def attach_paint(page, blocks, log, clipping: bool) -> list[dict]:
             seq = trace["seqno"]
             bbox = (
                 log[seq][1]
-                if len(trace["chars"]) == 1 and 0 <= seq < len(log)
+                if glyphs_per_paint[seq] == 1 and 0 <= seq < len(log)
                 else char[3]
             )
             item = (index, key, bbox)
@@ -90,6 +97,7 @@ def attach_paint(page, blocks, log, clipping: bool) -> list[dict]:
     bounds = _PageBounds(
         (0, 0, page.cropbox.width, page.cropbox.height),
         clipping or page.rotation != 0,
+        certified_prefix(page, log, traces) if clipping and certify_prefix else 0,
     )
     for block in blocks:
         for line in block["lines"]:
@@ -103,7 +111,7 @@ def attach_paint(page, blocks, log, clipping: bool) -> list[dict]:
                     if len(matches) == 1:
                         trace = traces[matches[0][0]]
                         seq = trace["seqno"]
-                        if len(trace["chars"]) == 1 and 0 <= seq < len(log):
+                        if glyphs_per_paint[seq] == 1 and 0 <= seq < len(log):
                             char["ink_bbox"] = log[seq][1]
                     char["visibility"] = _visibility(
                         matches,
@@ -119,6 +127,7 @@ def attach_paint(page, blocks, log, clipping: bool) -> list[dict]:
 class _PageBounds:
     crop: tuple[float, float, float, float]
     uncertain: bool
+    prefix: int
 
 
 def _visibility(matches, traces, text, overpaint, bounds: _PageBounds):
@@ -143,7 +152,7 @@ def _visibility(matches, traces, text, overpaint, bounds: _PageBounds):
     if trace["type"] == 3 or trace["opacity"] == 0:
         return "invisible"
     if (
-        bounds.uncertain
+        (bounds.uncertain and trace["seqno"] >= bounds.prefix)
         or trace["type"] != 0
         or trace["opacity"] != 1
         or not contains(bounds.crop, rect)
