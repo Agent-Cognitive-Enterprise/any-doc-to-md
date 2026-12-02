@@ -288,7 +288,7 @@ def _indices(value, size: int) -> bool:
 
 def _mapped_reconstruction(quality, row) -> bool:
     item = row["reconstruction"]
-    if isinstance(item, dict) and item.get("kind") == "fraction":
+    if isinstance(item, dict) and item.get("kind") in ("fraction", "radical"):
         try:
             fraction_source_parts(quality, row)
         except ValueError:

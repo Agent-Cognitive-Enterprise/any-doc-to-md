@@ -5,6 +5,7 @@ from math import isfinite
 from statistics import median
 
 from anydoc2md.output_qa.scientific_polynomial import Polynomial, compose, parse_glyphs
+from anydoc2md.output_qa.scientific_radical import ROOT, Radical, root_candidate
 
 MAX_GLYPHS = 80
 MAX_DEPTH = 3
@@ -74,12 +75,14 @@ class GlyphRun:
 @dataclass(frozen=True)
 class Fraction:
     bar: Bar
-    numerator: "GlyphRun | Fraction"
-    denominator: "GlyphRun | Fraction"
+    numerator: "GlyphRun | Fraction | Radical"
+    denominator: "GlyphRun | Fraction | Radical"
 
     @property
     def bbox(self) -> Box:
-        return _union(self.bar.ink, self.numerator.bbox, self.denominator.bbox)
+        # Composite coverage uses path extents, exactly as the receipt does.
+        # The expanded stroke is still used for split and overlap checks.
+        return _union(self.bar.bbox, self.numerator.bbox, self.denominator.bbox)
 
     @property
     def latex(self) -> str:
@@ -118,8 +121,22 @@ def _bar(path) -> Bar | None:
 
 
 def parse_fraction(glyphs, geometry, region) -> Fraction | None:
+    parsed = parse_spatial(glyphs, geometry, region)
+    return parsed if isinstance(parsed, Fraction) else None
+
+
+def parse_spatial(glyphs, geometry, region):
     """Search for a unique complete tree; the annotation never selects the bar or operands."""
-    if not 2 <= len(glyphs) <= MAX_GLYPHS or any(
+    if not 2 <= len(glyphs) <= MAX_GLYPHS:
+        return None
+    # Native PDF glyph extraction does not supply outlines. Paint-log and
+    # font boxes must never serve as substitutes for the radical sign.
+    if any(g["text"] == ROOT and not valid_box(g.get("outline_bbox")) for g in glyphs):
+        return None
+    glyphs = [
+        g | {"bbox": g["outline_bbox"]} if g["text"] == ROOT else g for g in glyphs
+    ]
+    if any(
         g["visibility"] != "visible"
         or not valid_box(g["bbox"])
         or not encloses(region, g["bbox"])
@@ -128,18 +145,28 @@ def parse_fraction(glyphs, geometry, region) -> Fraction | None:
         return None
     if any(intersects(region, box) for _, box in geometry["visual_paint"]):
         return None
-    if any(
-        _glyph_collision(a, b) for i, a in enumerate(glyphs) for b in glyphs[i + 1 :]
-    ):
-        return None
     bars = []
+    first_paint = min(
+        (seq for glyph in glyphs for seq in glyph.get("paint_seqnos", ())), default=-1
+    )
     for path in geometry["drawings"]:
         if intersects(region, path["bbox"]):
+            if (
+                path["type"] == "f"
+                and path["seqno"] < first_paint
+                and len(path["items"]) == 1
+                and path["items"][0][0] == "re"
+                and encloses(path["bbox"], region)
+            ):
+                # A pre-existing panel fill is not a competing vinculum.
+                continue
             bar = _bar(path)
             if bar is None or not encloses(region, bar.ink) or len(bars) == MAX_BARS:
                 return None
             bars.append(bar)
     if not bars or len({bar.seqno for bar in bars}) != len(bars):
+        return None
+    if sum(g["text"] == ROOT for g in glyphs) > len(bars):
         return None
     if any(intersects(a.ink, b.ink) for i, a in enumerate(bars) for b in bars[i + 1 :]):
         return None
@@ -147,7 +174,26 @@ def parse_fraction(glyphs, geometry, region) -> Fraction | None:
         parsed = _parse(list(enumerate(glyphs)), bars, MAX_DEPTH)
     except _AmbiguousFraction:
         return None
-    return parsed if isinstance(parsed, Fraction) else None
+    joins = _owned_index_pairs(parsed)
+    if any(
+        _glyph_collision(a, b)
+        for i, a in enumerate(glyphs)
+        for j, b in enumerate(glyphs[i + 1 :], i + 1)
+        if (i, j) not in joins
+    ):
+        return None
+    return parsed
+
+
+def _owned_index_pairs(node):
+    if isinstance(node, Radical):
+        pairs = _owned_index_pairs(node.radicand)
+        if node.index is not None:
+            pairs.add((min(node.sign, node.index), max(node.sign, node.index)))
+        return pairs
+    if isinstance(node, Fraction):
+        return _owned_index_pairs(node.numerator) | _owned_index_pairs(node.denominator)
+    return set()
 
 
 def _glyph_collision(a, b):
@@ -175,9 +221,22 @@ def _parse(glyphs, bars, depth):
     if not depth or len(glyphs) < len(bars) + 1:
         return None
     found = None
+    signs = [item for item in glyphs if item[1]["text"] == ROOT]
     for bar in bars:
-        result = _split(glyphs, bars, bar, depth)
-        if result is not None:
+        candidates = [
+            root_candidate(
+                glyphs,
+                bars,
+                sign,
+                bar,
+                lambda g, b: _parse(g, b, depth - 1),
+            )
+            for sign in signs
+        ]
+        candidates.append(_split(glyphs, bars, bar, depth))
+        for result in candidates:
+            if result is None:
+                continue
             if found is not None:
                 raise _AmbiguousFraction
             found = result

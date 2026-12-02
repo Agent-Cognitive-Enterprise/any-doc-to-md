@@ -171,10 +171,72 @@ Permanent retained-document gate: set
 Physical pages 41 and 42 map to subset pages 3 and 4. Generated PDFs
 cover both fraction paint forms and nesting without the retained source.
 
+### Bounded radical witnesses (0.8.0)
+
+`scientific-radical-reference-1` records an authored root degree,
+render-anchored sign and index bounds, vinculum bounds and radicand tree. A witnessed rectangle
+can select exact UTF-8 glyph slices inside multiple PDF text blocks,
+without selecting nearby prose. For a native sign without outline
+geometry, the glyph origin selects the literal slice; that selection
+does not assert containment of the rendered sign or placement of its
+hook. Literal PASS is not structural qualification.
+
+The spatial model requires explicit outline-derived sign bounds for
+contact, index position and radicand coverage. Native PDF extraction
+does not supply that evidence: neither a font-metric rectangle nor
+the paint log's padded single-glyph bound is an outline. Native
+radical structure is therefore withheld, including when the padded
+box overlaps a detached rule. The old paint-join visibility exception
+is removed. Synthetic outline-model tests exercise the shared
+parser and readback thresholds; they do not qualify PDF ink. The
+outline model, readback and `scientific-radical-reconstruction-1`
+are experimental: no runtime component supplies `outline_bbox`, so
+no CLI run emits a radical reconstruction.
+
+Future outline evidence alone will not make the path reachable. In
+typeset radicals the vinculum is painted after the sign and touches
+it, so the sign's paint bound is overpainted and its visibility is
+`uncertain`; the parser requires every glyph to be `visible`. A future
+producer must also prove that the only later paint over the sign is
+the owned vinculum and that it does not hide sign ink, with negative
+controls for a second occluder. The removed paint-join exception did
+this with padded bounds and must not be restored in that form. The
+draft's native lower-sign occluder test was dropped because the
+outline gate refuses first; re-add a native-PDF second-occluder test
+together with any outline producer or join rule.
+An enclosing rectangular panel fill that precedes the glyphs is not a
+candidate rule for either fractions or radicals. Ambiguous boundaries
+and extraneous rules are withheld.
+
+The combined retained gate verifies literal mapping for all four
+CMEX signs, then withholds structure and LaTeX; page 41 and 42 still
+pass. The generated native PDF regression reproduces a detached
+vinculum despite an apparently overlapping padded paint bound. No
+outline acquisition, rasterization, or mathematical OCR is implemented.
+
+`scientific-radical-reconstruction-1` (experimental; not currently
+emitted by any CLI run) records the recursive tree and
+the glyph-range mapping. `glyph_ranges` correspond one-to-one to
+`glyph_ids`; fractional block maps remain separate. Radical literals
+concatenate the ordered glyph slices without a separator.
+Nested radical and fraction nodes share the spatial parser, using
+polynomial glyph runs as leaves. Composite fraction extents use the
+raw painted path bounds (the centerline for a stroke) and child extents,
+matching readback. Expanded stroke bounds are still used for split,
+overlap, and witness-containment checks. Maximum 80 glyphs, seven candidate
+rules and three spatial levels per witness, and 64 combined spatial
+annotations per input. Adjacent roots need separate non-overlapping
+witnesses; a general algebraic sequence parser is not provided.
+Every spatial witness triggers the existing supervised type-exact
+PDF replay. Mathematical OCR is deferred; see the
+[proposed recognizer interface](scientific-recognizer-interface.md).
+
 `scientific-quality-3` distinguishes raw extraction, mapping, literal
 and structural status. After all three regional checks pass, optional
 `--reconstruct-math` records `scientific-reconstruction-1` (or
-`scientific-fraction-reconstruction-2` for fractions), including
+`scientific-fraction-reconstruction-2` and
+`scientific-radical-reconstruction-1` for spatial witnesses; the radical
+contract is experimental and not currently emitted), including
 the checked LaTeX expression and its source basis. Markdown in staging
 remains literal; the expression goes only in the quality receipt.
 Document coverage and consumer eligibility remain withheld. An exit 1

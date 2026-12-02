@@ -1,11 +1,19 @@
 # HANDOFF
 
 ## Current objective
-Review the uncommitted ADTM 0.7.0 fraction diagnostic in PRAI's
-submodule, based on committed `817c1d5`. The owner approved
-progression from 0.6.0. No scientific release or Ludus delivery.
+Review the uncommitted ADTM 0.8.0 radical diagnostic in PRAI's
+submodule, based on committed `0370110`. No scientific release or
+Ludus delivery.
 
 ## Completed in this session
+- December 2 Slice B: outline model labelled experimental; native
+  detached-rule test isolates the outline gate (979 passed); overpaint
+  barrier documented. SABRE APPROVE WITH RESIDUALS, all addressed.
+- December 2 Slice A: detach parser contact from padded paint boxes.
+  Native PDF radicals are literal-only without trusted sign outlines.
+- Slice 8: align parser/readback radical constraints and preserve
+  fraction and polynomial gates. Its isolated-paint-bound positive is
+  superseded: the padded box accepted a detached rule (Dec 2 Slice A).
 - Slice 6: every fraction row is replayed and the whole receipt (minus
   `elapsed_ms`) must match type-exactly; strict schema closes verdicts
   and statistics. SABRE rounds 1-7, final APPROVE.
@@ -69,6 +77,15 @@ progression from 0.6.0. No scientific release or Ludus delivery.
   one unsafe mapping.
 
 ## Current status
+ADTM 0.8.0 draft: native PDF radicals map literally but cannot qualify
+structure without trusted sign outlines. The generated detached-rule
+control is withheld; page 41 and 42 gates still pass. ADTM 980 passed.
+Evidence: `/home/user/prai-research-archive/adtm-detached-rule-20261202-QJGKz0Rc/REPRODUCE.md`. Previous positive claims
+are superseded; no outline extractor or OCR was implemented.
+Full local PRAI backend: 6,124 passed, 46 skipped, 13 xfailed.
+Managed Linux/macOS/Windows not tested because the unreviewed package
+cannot be deployed under the owner's current sync freeze.
+
 ADTM 0.7.0 draft: 956 local tests passed with both real development
 witnesses opted in. Page 42 emits `\frac{x^{2} + 3x}{x + 3}` in its
 diagnostic receipt only; the LaTeX is not in Markdown. The later page
@@ -119,11 +136,14 @@ The 0.4.1 follow-up's 107-file local seal is `d8847acbd7a57c903bf98b7289cbadaee5
 No independent off-host backup verified.
 
 ## Next step
-Stop for independent review of the fraction geometry, ownership, bounds
-and real source witness. Run both retained page gates. Do not lift the
+Owner review and commit of the 0.8.0 draft; SABRE residual review done.
+Run the combined retained gate and default generated-PDF controls. Do not lift the
 document-level gate or generalize the result to other shapes.
 
 ## Important files
+- src/anydoc2md/output_qa/scientific_radical.py
+- tests/test_scientific_radical.py
+- docs/specs/scientific-recognizer-interface.md
 - src/anydoc2md/output_qa/scientific_fraction.py
 - src/anydoc2md/output_qa/scientific_fraction_evidence.py
 - tests/fixtures/siyavula-page-42-fraction.json
@@ -150,4 +170,4 @@ publication. Before updating PRAI's gitlink, the new ADTM commit must
 be made available by the owner.
 
 ## Last updated
-2026-12-01 10:45 UTC
+2026-12-02 01:14 UTC

@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from anydoc2md.output_qa.scientific_fraction import MAX_WITNESSES
-from anydoc2md.output_qa.scientific_fraction_evidence import AuthoredFraction, check_fraction
+from anydoc2md.output_qa.scientific_radical import ROOT
+from anydoc2md.output_qa.scientific_fraction_evidence import AuthoredSpatial, check_spatial
 from anydoc2md.output_qa.scientific_structure import Structure, check_structure, load_structure
 from anydoc2md.scientific_budget import ResourceExceeded
 
@@ -28,7 +29,7 @@ class Witness:
     interpretation: str
     qualifiers: tuple[str, ...]
     relationships: tuple[str, ...]
-    structure: Structure | AuthoredFraction | None = None
+    structure: Structure | AuthoredSpatial | None = None
 
 
 def load_references(path: Path, source_sha256: str) -> tuple[list[Witness], str]:
@@ -57,12 +58,12 @@ def parse_references(content: bytes, source_sha256: str) -> tuple[list[Witness],
     witnesses = [_witness(row) for row in data["witnesses"]]
     if not witnesses or len({w.identity for w in witnesses}) != len(witnesses):
         raise ValueError("Scientific witness IDs must be distinct and non-empty")
-    fractions = [w for w in witnesses if isinstance(w.structure, AuthoredFraction)]
+    fractions = [w for w in witnesses if isinstance(w.structure, AuthoredSpatial)]
     if len(fractions) > MAX_WITNESSES:
-        raise ValueError("Scientific fraction witness limit exceeded")
+        raise ValueError("Scientific spatial witness limit exceeded")
     if any(a.page == b.page and _overlaps(a.bbox, b.bbox)
            for i, a in enumerate(fractions) for b in fractions[i + 1:]):
-        raise ValueError("Overlapping fraction witness regions")
+        raise ValueError("Overlapping spatial witness regions")
     return witnesses, hashlib.sha256(content).hexdigest()
 
 
@@ -116,8 +117,17 @@ def _witness(row: dict) -> Witness:
 def compare_witness(
     witness: Witness, blocks: list[dict], output: bytes, *, offset: int = 0, geometry=None
 ) -> dict:
-    matched = [row for row in blocks if _overlaps(witness.bbox, row["bbox"])]
-    ranges = [row["output_range"] for row in matched]
+    radical = isinstance(witness.structure, AuthoredSpatial) and witness.structure.kind == "radical"
+    matched = blocks if radical else [row for row in blocks if _overlaps(witness.bbox, row["bbox"])]
+    if radical:
+        matched = [
+            row | {"glyphs": glyphs} for row in matched
+            if (glyphs := [g for g in row["glyphs"] if _radical_glyph_matches(witness.bbox, g)])
+        ]
+    ranges = (
+        [g["output_range"] for row in matched for g in row["glyphs"]]
+        if radical else [row["output_range"] for row in matched]
+    )
     result = {
         "id": witness.identity,
         "page": witness.page,
@@ -127,21 +137,24 @@ def compare_witness(
     }
     if (
         not matched
-        or any(row["page"] != witness.page or not _contains(witness.bbox, row["bbox"]) for row in matched)
+        or any(row["page"] != witness.page or (
+            any(not _contains(witness.bbox, g["bbox"]) for g in row["glyphs"] if not _metric_root(g))
+            if radical else not _contains(witness.bbox, row["bbox"])
+        ) for row in matched)
         or len({row["id"] for row in matched}) != len(matched)
     ):
         return result | {
             "status": "NOT VERIFIED",
             "reason": "unreliable_output_mapping",
         }
-    literal = compare_ranges(witness.expected, ranges, output, offset=offset)
+    literal = compare_ranges(witness.expected, ranges, output, offset=offset, separator=b"" if radical else b"\n\n")
     mapped = literal["status"] != "NOT VERIFIED"
     structural, extra = "NOT VERIFIED", {}
-    if mapped and isinstance(witness.structure, AuthoredFraction):
-        structural, reconstruction = check_fraction(witness, matched, geometry, literal["status"])
+    if mapped and isinstance(witness.structure, AuthoredSpatial):
+        structural, reconstruction = check_spatial(witness, matched, geometry, literal["status"])
         extra["reconstruction"] = reconstruction
         if literal["status"] == "PASS" and structural == "NOT VERIFIED":
-            extra.update(status="NOT VERIFIED", reason="fraction_structure_unresolved")
+            extra.update(status="NOT VERIFIED", reason=f"{witness.structure.kind}_structure_unresolved")
     elif mapped and witness.structure:
         structural = check_structure(witness.structure, matched)
     return result | literal | {
@@ -153,13 +166,24 @@ def compare_witness(
     } | extra
 
 
+def _metric_root(glyph):
+    return glyph["text"] == ROOT and "outline_bbox" not in glyph
+
+
+def _radical_glyph_matches(box, glyph):
+    if _metric_root(glyph):
+        x, y = glyph["origin"]
+        return box[0] <= x <= box[2] and box[1] <= y <= box[3]
+    return _overlaps(box, glyph["bbox"])
+
+
 def compare_ranges(
-    expected: str, ranges: list, output: bytes, *, offset: int = 0
+    expected: str, ranges: list, output: bytes, *, offset: int = 0, separator: bytes = b"\n\n",
 ) -> dict:
     slices = _verified_slices(ranges, output, offset)
     if slices is None:
         return {"status": "NOT VERIFIED", "reason": "unreliable_output_mapping"}
-    observed = b"\n\n".join(slices)
+    observed = separator.join(slices)
     if observed == expected.encode("utf-8"):
         return {"status": "PASS", "reason": "independent_region_text_match"}
     return {

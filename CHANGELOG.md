@@ -8,6 +8,36 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 _(nothing yet)_
 
+## 0.8.0 — 2026-12-01
+
+### Added
+
+- Diagnostic radical witnesses add literal glyph mapping and supervised
+  replay. Native PDF radical structure and LaTeX are always withheld:
+  this release does not obtain trusted sign outlines.
+- Experimental, model-only: the spatial parser, receipt readback and the
+  `scientific-radical-reconstruction-1` contract can compose radicals
+  from supplied `outline_bbox` evidence. No runtime component produces
+  that evidence, so no CLI run can emit a radical reconstruction. A
+  forged receipt claiming one passes strict schema validation but is
+  refused by supervised replay during isolated conversion.
+
+### Changed
+
+- Corrections within the unreleased 0.8.0 draft: sign contact is never
+  inferred from padded paint bounds, and the draft's radical paint-join
+  visibility exception is removed. Detached rules in native PDFs cannot
+  qualify based on overlapping paint boxes.
+
+### Fixed
+
+- Composite fraction coverage uses path extents, matching receipt
+  readback; split and overlap checks still use stroke padding.
+- Enclosing, earlier rectangular panel fills are ignored by both
+  spatial parsers. Radical readback binds indexed glyph geometry and
+  uses `glyph_ranges` rather than overloading the fractional block map;
+  literal comparison does not insert separators between glyph ranges.
+
 ## 0.7.0 — 2026-12-01
 
 ### Added

@@ -51,7 +51,7 @@ def write_diagnostic(source: Path, directory: Path, options: ExtractionOptions) 
             by_page[witness.page].append(witness)
     checks, pages = [], []
     fraction_pages = {page for page, refs in by_page.items() if any(
-        ref.structure and ref.structure.kind == "fraction" for ref in refs
+        ref.structure and ref.structure.kind in {"fraction", "radical"} for ref in refs
     )}
     peak_geometry = region_count = 0
     supplemental = iter_geometry(
@@ -92,7 +92,7 @@ def write_diagnostic(source: Path, directory: Path, options: ExtractionOptions) 
                 if rechecked != content or fraction_geometry["page"] != number:
                     raise ValueError("Scientific fraction visibility did not preserve page mapping")
             for ref in by_page.pop(number, ()):
-                is_fraction = ref.structure and ref.structure.kind == "fraction"
+                is_fraction = ref.structure and ref.structure.kind in {"fraction", "radical"}
                 check = compare_witness(
                     ref, fraction_blocks if is_fraction else blocks, content, offset=start,
                     geometry=fraction_geometry if is_fraction else geometry,
@@ -150,17 +150,30 @@ def _protected_page(geometry: dict, offset: int) -> tuple[bytes, list[dict]]:
                 "line_count": len(block["lines"]),
                 "source_sha256": geometry["source_sha256"],
                 "source_literal": source_block_text(block),
-                "glyphs": [
-                    {"id": [index, li, si, ci], "text": ch["c"], "bbox": ch.get("ink_bbox", ch["bbox"]),
-                     "origin": ch["origin"], "size": span["size"], "direction": tuple(line["dir"]),
-                     "visibility": ch["visibility"]}
-                    for li, line in enumerate(block["lines"]) for si, span in enumerate(line["spans"])
-                    for ci, ch in enumerate(span["chars"]) if not ch["c"].isspace()
-                ],
+                "glyphs": list(_mapped_glyphs(block, index, start)),
             }
         )
         data.extend(b"\n" + fence + b"\n\n")
     return bytes(data), rows
+
+
+def _mapped_glyphs(block, index, position):
+    for li, line in enumerate(block["lines"]):
+        position += int(li > 0)  # block_text inserts one newline between lines.
+        for si, span in enumerate(line["spans"]):
+            for ci, ch in enumerate(span["chars"]):
+                literal = ch["c"]
+                end = position + len(literal.encode("utf-8"))
+                if not literal.isspace():
+                    yield {
+                        "id": [index, li, si, ci], "text": literal,
+                        "bbox": ch.get("ink_bbox", ch["bbox"]), "origin": ch["origin"],
+                        "size": span["size"], "direction": tuple(line["dir"]),
+                        "visibility": ch["visibility"],
+                        "paint_seqnos": ch["paint_seqnos"],
+                        "output_range": (position, end),
+                    }
+                position = end
 
 
 def _regions(geometry: dict, blocks: list[dict]) -> list[dict]:

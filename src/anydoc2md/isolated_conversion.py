@@ -17,7 +17,7 @@ from anydoc2md.format_converters._scientific_worker import run_scientific_worker
 from anydoc2md.format_converters.tournament.orchestrator import run_full_tournament
 from anydoc2md.output_qa.scientific_fraction_evidence import (
     fraction_source_parts,
-    verify_authored_fraction,
+    verify_authored_spatial,
 )
 from anydoc2md.output_qa.scientific_reference import (
     Witness,
@@ -179,15 +179,17 @@ def _verify_fraction_geometry(quality: dict, binding: _FractionBinding | None) -
         row
         for row in rows
         if (structure := binding.witnesses[row["id"]].structure) is not None
-        and structure.kind == "fraction"
+        and structure.kind in {"fraction", "radical"}
     ]
     if not claimed:
         return
+    kinds = {binding.witnesses[row["id"]].structure.kind for row in claimed}
+    family = next(iter(kinds)) if len(kinds) == 1 else "spatial"
     if (
         quality["source_sha256"] != binding.source_sha256
         or quality["reference_sha256"] != binding.reference_sha256
     ):
-        raise ValueError("Scientific fraction geometry replay input identity mismatch")
+        raise ValueError(f"Scientific {family} geometry replay input identity mismatch")
     with TemporaryDirectory(prefix="adtm-fraction-replay-") as work:
         directory = Path(work)
         reference = directory / "pinned-reference.json"
@@ -197,7 +199,7 @@ def _verify_fraction_geometry(quality: dict, binding: _FractionBinding | None) -
         remaining = binding.deadline - time.monotonic()
         if remaining <= 0:
             raise ResourceExceeded(
-                "Scientific fraction geometry replay exceeded the job deadline"
+                f"Scientific {family} geometry replay exceeded the job deadline"
             )
         try:
             run_scientific_worker(
@@ -210,7 +212,7 @@ def _verify_fraction_geometry(quality: dict, binding: _FractionBinding | None) -
             replay = read_strict_sidecar(path, path.read_bytes())
         except (OSError, ValueError) as exc:
             raise ValueError(
-                f"Scientific fraction geometry replay failed: {exc}"
+                f"Scientific {family} geometry replay failed: {exc}"
             ) from exc
     if (
         replay["source_sha256"] != binding.source_sha256
@@ -218,7 +220,7 @@ def _verify_fraction_geometry(quality: dict, binding: _FractionBinding | None) -
         or _exact(_replayed_evidence(replay)) != _exact(_replayed_evidence(quality))
     ):
         raise ValueError(
-            "Scientific fraction geometry replay disagrees with the staged witness"
+            f"Scientific {family} geometry replay disagrees with the staged witness"
         )
 
 
@@ -231,7 +233,9 @@ def _replayed_evidence(quality: dict) -> dict:
     # The whole receipt is deterministic for pinned inputs except wall time,
     # so every row, page, region, option and provenance field is bound.
     statistics = {
-        key: value for key, value in quality["statistics"].items() if key != "elapsed_ms"
+        key: value
+        for key, value in quality["statistics"].items()
+        if key != "elapsed_ms"
     }
     return quality | {"statistics": statistics}
 
@@ -245,19 +249,20 @@ def _verify_diagnostic_binding(quality: dict, markdown: Path, binding=None) -> N
             reconstruction = check.get("reconstruction")
             if reconstruction is None:
                 continue
-            if reconstruction["kind"] == "fraction":
+            if reconstruction["kind"] in {"fraction", "radical"}:
+                family = reconstruction["kind"]
                 parts = []
                 raw_parts = []
                 for start, end in check["output_ranges"]:
                     if end > size or end - start > 512:
-                        raise ValueError("Invalid staged fraction byte range")
+                        raise ValueError(f"Invalid staged {family} byte range")
                     source.seek(start)
                     literal = source.read(end - start).decode("utf-8")
                     raw_parts.append(literal)
                     parts.append("".join(literal.replace("\u2212", "-").split()))
                 if tuple(parts) != fraction_source_parts(quality, check):
                     raise ValueError(
-                        "Scientific fraction does not match staged Markdown"
+                        f"Scientific {family} does not match staged Markdown"
                     )
                 if (
                     binding is None
@@ -265,12 +270,13 @@ def _verify_diagnostic_binding(quality: dict, markdown: Path, binding=None) -> N
                     or quality["reference_sha256"] != binding.reference_sha256
                 ):
                     raise ValueError(
-                        "Scientific fraction source or annotation was not pinned"
+                        f"Scientific {family} source or annotation was not pinned"
                     )
-                verify_authored_fraction(check, binding.witnesses.get(check["id"]))
-                if "\n\n".join(raw_parts) != binding.witnesses[check["id"]].expected:
+                verify_authored_spatial(check, binding.witnesses.get(check["id"]))
+                separator = "" if reconstruction["kind"] == "radical" else "\n\n"
+                if separator.join(raw_parts) != binding.witnesses[check["id"]].expected:
                     raise ValueError(
-                        "Scientific fraction literal does not match the pinned source annotation"
+                        f"Scientific {family} literal does not match the pinned source annotation"
                     )
                 continue
             start, end = reconstruction["literal_output_range"]

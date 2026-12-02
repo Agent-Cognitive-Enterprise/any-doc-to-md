@@ -23,12 +23,24 @@ from anydoc2md.isolated_conversion import (
     _pin_fraction_binding,
     _verify_diagnostic_binding,
 )
+from anydoc2md.output_qa.scientific_fraction import Bar, Fraction, GlyphRun
+from anydoc2md.output_qa.scientific_polynomial import Polynomial
 from anydoc2md.output_qa.scientific_fraction_evidence import fraction_source_parts
 from anydoc2md.output_qa.scientific_reference import compare_witness, load_references
 from anydoc2md.output_qa.strict_sidecars import InvalidStrictSidecar, validate_sidecar
 from anydoc2md.scientific_budget import ResourceExceeded, ScientificBudget
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def test_nested_fraction_coverage_uses_path_extents_not_stroke_padding():
+    x = GlyphRun(Polynomial(("x",)), (0,), (12, 4, 18, 8))
+    y = GlyphRun(Polynomial(("y",)), (1,), (12, 12, 18, 16))
+    z = GlyphRun(Polynomial(("z",)), (2,), (12, 24, 18, 28))
+    inner = Fraction(Bar(1, (10, 10, 20, 10), (9.5, 9.5, 20.5, 10.5)), x, y)
+    outer = Fraction(Bar(2, (9, 20, 21, 20), (8.3, 19.3, 21.7, 20.7)), inner, z)
+    assert inner.bbox == (10, 4, 20, 16)
+    assert outer.bbox == (9, 4, 21, 28)
 
 
 def _convert(tmp_path, source, reference, reconstruct):
@@ -116,6 +128,8 @@ def _simple(tmp_path, style):
     path = tmp_path / "fraction.pdf"
     with fitz.open() as doc:
         page = doc.new_page(width=160, height=145)
+        if style == "panel":
+            page.draw_rect(page.rect, color=None, fill=(0.8, 0.9, 0.8))
         rows = [((72, 60), "x")]
         if style not in {"underline", "minus"}:
             rows.append(((72, 85), "y"))
@@ -162,7 +176,7 @@ def _simple(tmp_path, style):
     return path, _write_reference(tmp_path, path, tree, literal, [63, 41, 97, 93])
 
 
-@pytest.mark.parametrize("style", ["stroke", "fill", "reverse"])
+@pytest.mark.parametrize("style", ["stroke", "fill", "reverse", "panel"])
 def test_synthetic_fraction_cli_and_forged_ownership(tmp_path, style):
     source, reference = _simple(tmp_path, style)
     quality = _run(tmp_path, source, reference)
