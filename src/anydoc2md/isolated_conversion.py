@@ -1,6 +1,7 @@
 """Publish opt-in CLI results atomically without reusing an output tree."""
 
 import json
+import os
 import shutil
 import time
 from argparse import Namespace
@@ -11,14 +12,17 @@ from tempfile import TemporaryDirectory
 from anydoc2md._publish_directory import publish_directory
 from anydoc2md.extraction import ExtractionOptions
 from anydoc2md.format_converters._pdf_extract import VISUAL_RECEIPT
+from anydoc2md.format_converters._pdf_glyph_outlines import outline_binding_supported
 from anydoc2md.format_converters._pdf_scientific import QUALITY_FILE
 from anydoc2md.format_converters._pdf_scientific_geometry import file_sha256
 from anydoc2md.format_converters._scientific_worker import run_scientific_worker
 from anydoc2md.format_converters.tournament.orchestrator import run_full_tournament
 from anydoc2md.output_qa.scientific_fraction_evidence import (
-    fraction_source_parts,
+    GLYPH_RANGED,
+    SPATIAL_RECEIPTS,
     verify_authored_spatial,
 )
+from anydoc2md.output_qa.scientific_spatial_receipt import fraction_source_parts
 from anydoc2md.output_qa.scientific_reference import (
     Witness,
     parse_references,
@@ -82,6 +86,11 @@ def _pin_fraction_binding(
 def convert_isolated(
     args: Namespace, options: ExtractionOptions, adapters: list[str] | None
 ) -> dict:
+    if options.scientific and os.environ.get("ADTM_REQUIRE_NATIVE_OUTLINE") == "1":
+        if not outline_binding_supported():
+            from fitz import VersionBind
+
+            raise ValueError(f"Unqualified PyMuPDF binding {VersionBind}; native outline required")
     destination = args.output_dir.absolute()
     staging = args.staging_dir
     if staging is not None and staging.resolve().is_relative_to(destination.resolve()):
@@ -172,14 +181,14 @@ def _verify_fraction_geometry(quality: dict, binding: _FractionBinding | None) -
         raise ValueError(
             "Scientific receipt references do not match the pinned witness inventory"
         )
-    # Worker fraction rows are never trusted. A forged literal or mapping
+    # Worker spatial rows are never trusted. A forged literal or mapping
     # PASS on an unresolved row is indistinguishable from an honest one, and
-    # a forged downgrade can hide a FAIL, so every fraction row is replayed.
+    # a forged downgrade can hide a FAIL, so every spatial row is replayed.
     claimed = [
         row
         for row in rows
         if (structure := binding.witnesses[row["id"]].structure) is not None
-        and structure.kind in {"fraction", "radical"}
+        and structure.kind in SPATIAL_RECEIPTS
     ]
     if not claimed:
         return
@@ -249,7 +258,7 @@ def _verify_diagnostic_binding(quality: dict, markdown: Path, binding=None) -> N
             reconstruction = check.get("reconstruction")
             if reconstruction is None:
                 continue
-            if reconstruction["kind"] in {"fraction", "radical"}:
+            if reconstruction["kind"] in SPATIAL_RECEIPTS:
                 family = reconstruction["kind"]
                 parts = []
                 raw_parts = []
@@ -273,7 +282,7 @@ def _verify_diagnostic_binding(quality: dict, markdown: Path, binding=None) -> N
                         f"Scientific {family} source or annotation was not pinned"
                     )
                 verify_authored_spatial(check, binding.witnesses.get(check["id"]))
-                separator = "" if reconstruction["kind"] == "radical" else "\n\n"
+                separator = "" if family in GLYPH_RANGED else "\n\n"
                 if separator.join(raw_parts) != binding.witnesses[check["id"]].expected:
                     raise ValueError(
                         f"Scientific {family} literal does not match the pinned source annotation"

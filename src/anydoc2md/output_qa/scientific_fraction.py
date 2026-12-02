@@ -101,7 +101,7 @@ class _AmbiguousFraction(ValueError):
     pass
 
 
-def _bar(path) -> Bar | None:
+def spatial_bar(path) -> Bar | None:
     box = tuple(path["bbox"])
     if not valid_box(box) or not path["bar_paint"] or len(path["items"]) != 1:
         return None
@@ -161,7 +161,7 @@ def parse_spatial(glyphs, geometry, region):
             ):
                 # A pre-existing panel fill is not a competing vinculum.
                 continue
-            bar = _bar(path)
+            bar = spatial_bar(path)
             if bar is None or not encloses(region, bar.ink) or len(bars) == MAX_BARS:
                 return None
             bars.append(bar)
@@ -177,7 +177,7 @@ def parse_spatial(glyphs, geometry, region):
         return None
     joins = _owned_index_pairs(parsed)
     if any(
-        _glyph_collision(a, b)
+        glyph_collision(a, b)
         for i, a in enumerate(glyphs)
         for j, b in enumerate(glyphs[i + 1 :], i + 1)
         if (i, j) not in joins
@@ -197,7 +197,7 @@ def _owned_index_pairs(node):
     return set()
 
 
-def _glyph_collision(a, b):
+def glyph_collision(a, b):
     x, y = a["bbox"], b["bbox"]
     threshold = min(a["size"], b["size"]) * 0.12
     return (
@@ -206,19 +206,23 @@ def _glyph_collision(a, b):
     )
 
 
+def glyph_run(glyphs) -> GlyphRun | None:
+    ordered = sorted(glyphs, key=lambda item: item[1]["origin"][0])
+    polynomial = parse_glyphs([glyph for _, glyph in ordered])
+    if polynomial is None or "=" in polynomial.tokens:
+        return None
+    return GlyphRun(
+        polynomial,
+        tuple(index for index, _ in ordered),
+        _union(*(glyph["bbox"] for _, glyph in ordered)),
+    )
+
+
 def _parse(glyphs, bars, depth):
     if not glyphs:
         return None
     if not bars:
-        ordered = sorted(glyphs, key=lambda item: item[1]["origin"][0])
-        polynomial = parse_glyphs([glyph for _, glyph in ordered])
-        if polynomial is None or "=" in polynomial.tokens:
-            return None
-        return GlyphRun(
-            polynomial,
-            tuple(index for index, _ in ordered),
-            _union(*(glyph["bbox"] for _, glyph in ordered)),
-        )
+        return glyph_run(glyphs)
     if not depth or len(glyphs) < len(bars) + 1:
         return None
     found = None

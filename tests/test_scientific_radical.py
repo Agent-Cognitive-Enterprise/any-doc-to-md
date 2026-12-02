@@ -19,8 +19,8 @@ from anydoc2md.format_converters._pdf_scientific_geometry import (
 from anydoc2md.output_qa.scientific_fraction import parse_spatial
 from anydoc2md.output_qa.scientific_fraction_evidence import (
     check_spatial,
-    fraction_source_parts,
 )
+from anydoc2md.output_qa.scientific_spatial_receipt import fraction_source_parts
 from anydoc2md.output_qa.scientific_radical import ROOT
 from anydoc2md.output_qa.scientific_structure import load_structure
 from anydoc2md.output_qa.strict_sidecars import validate_sidecar
@@ -167,7 +167,12 @@ def test_radical_scope_is_not_guessed(defect):
 def retained():
     source = os.environ.get("ADTM_SIYAVULA_DEVELOPMENT_PDF")
     if source is None:
+        if os.environ.get("ADTM_REQUIRE_NATIVE_OUTLINE") == "1":
+            pytest.fail("Scientific qualification requires ADTM_SIYAVULA_DEVELOPMENT_PDF")
         pytest.skip("Set ADTM_SIYAVULA_DEVELOPMENT_PDF to the sealed development PDF")
+    assert os.environ.get("ADTM_REQUIRE_NATIVE_OUTLINE") == "1", (
+        "Retained qualification requires ADTM_REQUIRE_NATIVE_OUTLINE=1"
+    )
     source = Path(source)
     reference = FIXTURES / "siyavula-page-40-radicals.json"
     assert file_sha256(source) == json.loads(reference.read_bytes())["source_sha256"]
@@ -178,7 +183,8 @@ def test_retained_page_40_radical_witnesses_cli(tmp_path, retained):
     assert outline_binding_supported(), f"Unqualified PyMuPDF binding {fitz.VersionBind}"
     source, reference = retained
     combined = json.loads(reference.read_bytes())
-    for name in ("siyavula-page-41-polynomial.json", "siyavula-page-42-fraction.json"):
+    for name in ("siyavula-page-41-polynomial.json", "siyavula-page-42-fraction.json",
+                 "siyavula-page-42-chain.json"):
         combined["witnesses"].extend(
             json.loads((FIXTURES / name).read_bytes())["witnesses"]
         )
@@ -186,7 +192,8 @@ def test_retained_page_40_radical_witnesses_cli(tmp_path, retained):
     path.write_text(json.dumps(combined), encoding="utf-8")
     quality = _run(tmp_path, source, path)
     checks = quality["reference_checks"]
-    assert len(checks) == 6
+    assert quality["pymupdf"] == fitz.VersionBind
+    assert len(checks) == 7
     for check, body, paint, font_xref, gid in zip(
         checks[:4], ("y^{3}", "27", "8t^{3}", "125p^{3}"), (7, 9, 19, 21),
         (71, 95, 95, 71), (16, 25, 25, 16), strict=True,
@@ -200,7 +207,15 @@ def test_retained_page_40_radical_witnesses_cli(tmp_path, retained):
     assert [check["reconstruction"]["kind"] for check in checks[4:]] == [
         "polynomial",
         "fraction",
+        "chain",
     ]
+    assert all(c["mapping"] == c["literal"] == c["structural"] == "PASS" for c in checks)
+    chain = checks[-1]["reconstruction"]
+    assert chain["expression"] == (
+        r"$\frac{x^{2} + 3x}{x + 3} = \frac{x(x + 3)}{x + 3} = x\quad (x \ne -3)$"
+    )
+    assert chain["tree"]["breaks"] == [1]
+    assert len(chain["tree"]["condition"]["relations"][0]["glyphs"]) == 2
 
 
 def _native_root(tmp_path, rule_x0=34.4):

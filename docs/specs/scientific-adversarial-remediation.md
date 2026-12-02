@@ -171,6 +171,74 @@ Permanent retained-document gate: set
 Physical pages 41 and 42 map to subset pages 3 and 4. Generated PDFs
 cover both fraction paint forms and nesting without the retained source.
 
+### Expression sequences (0.10.1)
+
+`scientific-chain-reference-1` describes an ordered list of existing
+spatial operands, a relation between each pair, optional aligned
+continuation, and an optional detached, fenced single relation.
+`scientific-chain-reconstruction-2` additionally records physical glyph
+indices, relation anchors, and per-glyph origin and font-size claims.
+It replaces the unpublished chain v1 draft; the reference contract
+is unchanged. Leaf polynomial grammar supplies
+grouping, implicit multiplication, signed operands and powers. Operand
+fractions and radicals retain their existing recursive ownership rules.
+These contracts do not implement arbitrary products mixing neighbouring
+spatial objects, typography with ambiguous reading order, or general
+multiline expressions.
+
+The parser separates horizontal operands by relation ink boxes. A single
+continuation must align with an earlier relation, have an empty left
+operand and occupy a disjoint lower band. A parenthesized restriction
+must be detached on the last baseline. A split not-equals requires an
+adjacent zero-advance combining slash on the same origin, size and
+paint operation as equals. Either glyph order is supported and retained;
+the equals glyph anchors layout. Every glyph and eligible rule in the regional tree is owned
+once; structural verification checks the authored sequence and supervised
+replay checks the same engine's output on the pinned source. Literal
+ranges follow stable PDF extraction order, not the LaTeX reading order.
+The receipt preserves the semantic wrap as a relation index.
+
+These thresholds were calibrated on one retained display, not on a
+representative corpus. Same-row baselines and qualifier glyph baselines
+use 0.17 em, measured from the earliest chain relation or the opening
+fence respectively. The fence baseline must be within 0.17 em of the
+last chain relation. The continuation must be within 0.15 em horizontally
+of an earlier relation and 1.1 to 4 em below the first baseline, with a
+cut 0.03 em above the lower relation's box. The qualifier needs a
+1 em gap from the preceding content on its baseline, with 0.02 em
+inner fence margins. The layout only proposes a condition; the pinned
+annotation confirms the relationship.
+
+Standalone readback applies the same row and qualifier geometry tests
+to the claimed glyph layout, and checks adjacent overlay geometry and
+unique fence ownership. Reused fences and relation glyphs, and each
+failed qualifier rule, are reported with distinct errors. Readback does
+not bound a claimed origin by its glyph box: hinted ink boxes put some
+legitimate minus signs and parentheses more than 0.25 em from their
+origin, and a self-claimed font size would scale any such bound. It
+cannot authenticate origin, font size or paint against the PDF. The CLI
+separately binds raw glyph order to staged bytes and replays all spatial rows from the pinned source with the same
+engine.
+
+The retained page-42 display has no cancellation marks; unsupported
+overlays, cancellation marks and competing bars withhold structure.
+Raw source paint remains recorded in unresolved regions. The printed
+domain restriction is kept as a condition, not inferred from the operands.
+No algebraic simplification, publication, OCR or training eligibility.
+The no-reference discovery experiment proposes coordinates only, never
+verified expressions.
+
+Qualification combines all seven retained witnesses:
+
+```bash
+ADTM_REQUIRE_NATIVE_OUTLINE=1 ADTM_SIYAVULA_DEVELOPMENT_PDF=/path/to/sealed.pdf \
+  python -m pytest -q tests/test_scientific_radical.py tests/test_scientific_chain.py
+```
+
+The diagnostic CLI also rejects unsupported bindings before staging when
+the flag is set. Check the quality receipt's `pymupdf` field rather than
+inferring the binding from dependency constraints.
+
 ### Bounded radical witnesses (0.9.1)
 
 The authored radical reference pins sign/index bounds, the vinculum and

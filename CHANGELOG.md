@@ -8,6 +8,39 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 _(nothing yet)_
 
+## 0.10.1 — 2026-12-02
+
+0.10.0 was an unreleased review draft; its changes are folded in here.
+Its unpublished `scientific-chain-reconstruction-1` receipt is replaced
+by `scientific-chain-reconstruction-2`.
+
+### Added
+
+- Diagnostic expression sequences join independently witnessed spatial
+  operands with owned relations. A bounded aligned continuation and a
+  detached parenthesized condition preserve the later Siyavula page-42
+  display, including its split not-equals glyph in either extraction
+  order. Distinct fraction occurrences remain distinct; no algebraic
+  reduction is performed.
+- Chain receipts record the relation's equals anchor and claimed glyph
+  origins and font sizes. Standalone readback checks continuation
+  alignment and each qualifier rule (final relation baseline, detachment,
+  shared fence and body baseline) with its own error, and reports reused
+  qualifier fences or relation glyphs distinctly. These claims are not
+  authenticated by readback; pinned PDF replay verifies that they came
+  from the source.
+- Polynomial sum starts, including grouped sums, now accept one unary
+  plus or minus. Canonical LaTeX attaches the sign without a space, such
+  as `$-3$` or `$(-x)$`. This also affects polynomial receipt validation.
+- Scientific CLI runs with `ADTM_REQUIRE_NATIVE_OUTLINE=1` refuse an
+  unsupported PyMuPDF binding before staging. The retained qualification
+  test requires the flag and records the actual binding.
+
+### Changed
+
+- Chain layout thresholds are documented as calibrated on one display,
+  not a general detector of qualification or domain restrictions.
+
 ## 0.9.1 — 2026-12-02
 
 0.9.0 was an unreleased review draft; its changes are folded in here.

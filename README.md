@@ -818,6 +818,16 @@ bindings; set `ADTM_REQUIRE_NATIVE_OUTLINE=1` in qualification runs to
 make them fail instead.
 It requires `--no-images --scientific` and never makes a candidate
 eligible. See [the supported shapes and limits](docs/specs/scientific-adversarial-remediation.md).
+Scoped relation sequences can join polynomial, fraction and radical
+operands, with an aligned continuation and a detached parenthesized
+condition. They preserve printed relationships and do not simplify.
+Continuation alignment and qualifier spacing/baselines use fixed em
+thresholds calibrated on one retained display; a detached parenthesis
+alone does not prove qualifier meaning. See the exact thresholds in the
+[chain contract](docs/specs/scientific-adversarial-remediation.md#expression-sequences-0101).
+Set `ADTM_REQUIRE_NATIVE_OUTLINE=1` for scientific qualification; the CLI
+then refuses unsupported PyMuPDF bindings and the receipt records the
+actual binding. Unwitnessed discovery is not qualification.
 Supported regional witnesses include bounded grouped polynomials with
 spatially verified single-digit powers. This does not qualify the document.
 In `scientific-quality-3`, `receipt_math_emitted` refers only to the

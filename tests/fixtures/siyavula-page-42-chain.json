@@ -1,0 +1,50 @@
+{
+  "contract": "scientific-source-reference-1",
+  "annotation_version": 1,
+  "source_sha256": "6bdab4c0a7a205b72086fb7831d7ce7b5fa16a1b14797f3fcc4f282772bd10f5",
+  "witnesses": [
+    {
+      "id": "p42-later-equality-chain",
+      "page": 4,
+      "bbox": [206, 320, 343, 365],
+      "expected": "x2+3xx+3=x(x+3)x+3=x(x̸=−3)",
+      "evidence_type": "rendered_source",
+      "annotation": "Original physical page 42. Poppler render crop SHA-256 cdf4b94ccfe581eafbe22b1855c3ea0e75d5432172687e32d666b416c18bcb41. Structural transcription from the printed display; literal text separately pins PDF extraction order.",
+      "interpretation": "The fractions (x squared plus 3x) over (x plus 3) and x times (x plus 3) over (x plus 3) are related by equality. The following aligned row continues with equality to x.",
+      "qualifiers": ["x is not equal to negative three; this printed restriction belongs to the entire display."],
+      "relationships": ["The two x plus 3 denominators are separate occurrences.", "The raised 2 is attached to the first x.", "The diagonal stroke negates equals in the qualifier; there are no cancellation marks in this display."],
+      "structure": {
+        "contract": "scientific-chain-reference-1",
+        "kind": "chain",
+        "tree": {
+          "kind": "chain",
+          "operands": [
+            {
+              "kind": "fraction", "bar_bbox": [207.3, 337.5, 240.3, 337.5],
+              "numerator": {"kind": "glyph_run", "tokens": ["x^{2}", "+", "3", "x"], "bbox": [206.5, 323, 241, 336]},
+              "denominator": {"kind": "glyph_run", "tokens": ["x", "+", "3"], "bbox": [211.5, 338, 236, 350]}
+            },
+            {
+              "kind": "fraction", "bar_bbox": [255.9, 337.5, 293.9, 337.5],
+              "numerator": {"kind": "glyph_run", "tokens": ["x", "(", "x", "+", "3", ")"], "bbox": [255, 324, 295, 336]},
+              "denominator": {"kind": "glyph_run", "tokens": ["x", "+", "3"], "bbox": [262.5, 338, 287.5, 350]}
+            },
+            {"kind": "glyph_run", "tokens": ["x"], "bbox": [254, 351, 261.5, 363]}
+          ],
+          "relations": ["=", "="],
+          "breaks": [1],
+          "condition": {
+            "kind": "chain",
+            "operands": [
+              {"kind": "glyph_run", "tokens": ["x"], "bbox": [305, 351, 312.5, 364]},
+              {"kind": "glyph_run", "tokens": ["-", "3"], "bbox": [324, 350, 338.5, 364]}
+            ],
+            "relations": ["≠"],
+            "breaks": [],
+            "condition": null
+          }
+        }
+      }
+    }
+  ]
+}

@@ -154,7 +154,7 @@ done
 Current real witnesses: p40 preserves four radical glyphs and nearby
 raised/index/vector data without joining them; p41 loses attachment in
 text-only diagnostic notation; p42 retains both groups and the fraction
-bar, but not a converted fraction, and the compound inequality region
+bar, but not a converted fraction, and the region containing the split not-equals
 overlaps surrounding text so its whole-block mapping was refused.
 p121 retains triangle/path geometry and separate labels, not an
 inferred relationship. p158 forms two grid candidates, with no generated

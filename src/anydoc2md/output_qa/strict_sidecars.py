@@ -7,7 +7,8 @@ import sys
 from anydoc2md.output_qa.scientific_polynomial import parse_expression
 from anydoc2md.output_qa.strict_media import has_encoded_media
 from anydoc2md.scientific_budget import ScientificBudget
-from anydoc2md.output_qa.scientific_fraction_evidence import fraction_source_parts
+from anydoc2md.output_qa.scientific_fraction_evidence import SPATIAL_RECEIPTS
+from anydoc2md.output_qa.scientific_spatial_receipt import fraction_source_parts
 from anydoc2md.output_qa.scientific_reconstruction import valid_expression
 
 def fields(value, required: str, optional: str = "") -> bool:
@@ -288,7 +289,7 @@ def _indices(value, size: int) -> bool:
 
 def _mapped_reconstruction(quality, row) -> bool:
     item = row["reconstruction"]
-    if isinstance(item, dict) and item.get("kind") in ("fraction", "radical"):
+    if isinstance(item, dict) and item.get("kind") in tuple(SPATIAL_RECEIPTS):
         try:
             fraction_source_parts(quality, row)
         except ValueError:

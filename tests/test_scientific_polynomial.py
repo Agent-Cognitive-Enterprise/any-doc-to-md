@@ -12,7 +12,7 @@ from anydoc2md.format_converters._pdf_scientific_geometry import (
     file_sha256,
     iter_geometry,
 )
-from anydoc2md.output_qa.scientific_polynomial import parse_expression, parse_glyphs
+from anydoc2md.output_qa.scientific_polynomial import compose, parse_expression, parse_glyphs
 from anydoc2md.output_qa.scientific_structure import check_structure, load_structure
 
 REFERENCE = Path(__file__).parent / "fixtures" / "siyavula-page-41-polynomial.json"
@@ -53,6 +53,22 @@ def test_polynomial_does_not_guess_power_ownership(glyphs):
 
 @pytest.mark.parametrize("value", ["$4t2 + p$", "$4t^{2} +$", "$4(t^{2} + p$", "$4t^{2} \\times p$"])
 def test_polynomial_grammar_refuses_unwitnessed_structure(value):
+    assert parse_expression(value) is None
+
+
+@pytest.mark.parametrize(("tokens", "text"), [
+    (("+", "x"), "$+x$"), (("-", "3"), "$-3$"),
+    (("(", "-", "x", ")"), "$(-x)$"),
+    (("=", "-", "x", "+", "3"), "$= -x + 3$"),
+])
+def test_polynomial_unary_sign_round_trips(tokens, text):
+    poly = compose(tokens)
+    assert poly.expression == text
+    assert parse_expression(text) == poly
+
+
+@pytest.mark.parametrize("value", ["$-$", "$--x$", "$(-)$", "$x + -y$", "$- x$"])
+def test_polynomial_unary_sign_refuses_doubled_dangling_or_noncanonical(value):
     assert parse_expression(value) is None
 
 

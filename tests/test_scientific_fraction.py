@@ -25,7 +25,7 @@ from anydoc2md.isolated_conversion import (
 )
 from anydoc2md.output_qa.scientific_fraction import Bar, Fraction, GlyphRun
 from anydoc2md.output_qa.scientific_polynomial import Polynomial
-from anydoc2md.output_qa.scientific_fraction_evidence import fraction_source_parts
+from anydoc2md.output_qa.scientific_spatial_receipt import fraction_source_parts
 from anydoc2md.output_qa.scientific_reference import compare_witness, load_references
 from anydoc2md.output_qa.strict_sidecars import InvalidStrictSidecar, validate_sidecar
 from anydoc2md.scientific_budget import ResourceExceeded, ScientificBudget

@@ -15,7 +15,12 @@ class Polynomial:
 
     @property
     def expression(self) -> str:
-        text = "".join(" = " if t == "=" else f" {t} " if t in {"+", "-"} else t for t in self.tokens)
+        text = "".join(
+            " = " if t == "="
+            else f" {t} " if t in {"+", "-"} and i and self.tokens[i - 1] not in {"(", "="}
+            else t
+            for i, t in enumerate(self.tokens)
+        )
         return f"${text.strip()}$"
 
     @property
@@ -40,6 +45,8 @@ def compose(tokens: tuple[str, ...]) -> Polynomial | None:
         return None
 
     def sum_at(i, depth):
+        if i < len(tokens) and tokens[i] in {"+", "-"}:
+            i += 1
         i = term_at(i, depth)
         while i < len(tokens) and tokens[i] in {"+", "-"}:
             i = term_at(i + 1, depth)

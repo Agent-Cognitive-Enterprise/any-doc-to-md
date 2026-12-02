@@ -8,8 +8,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from anydoc2md.output_qa.scientific_fraction import MAX_WITNESSES
+from anydoc2md.output_qa.scientific_chain import SLASH
 from anydoc2md.output_qa.scientific_radical import ROOT
-from anydoc2md.output_qa.scientific_fraction_evidence import AuthoredSpatial, check_spatial
+from anydoc2md.output_qa.scientific_fraction_evidence import GLYPH_RANGED, AuthoredSpatial, check_spatial
 from anydoc2md.output_qa.scientific_structure import Structure, check_structure, load_structure
 from anydoc2md.scientific_budget import ResourceExceeded
 
@@ -117,16 +118,16 @@ def _witness(row: dict) -> Witness:
 def compare_witness(
     witness: Witness, blocks: list[dict], output: bytes, *, offset: int = 0, geometry=None
 ) -> dict:
-    radical = isinstance(witness.structure, AuthoredSpatial) and witness.structure.kind == "radical"
-    matched = blocks if radical else [row for row in blocks if _overlaps(witness.bbox, row["bbox"])]
-    if radical:
+    ranged = isinstance(witness.structure, AuthoredSpatial) and witness.structure.kind in GLYPH_RANGED
+    matched = blocks if ranged else [row for row in blocks if _overlaps(witness.bbox, row["bbox"])]
+    if ranged:
         matched = [
             row | {"glyphs": glyphs} for row in matched
             if (glyphs := [g for g in row["glyphs"] if _radical_glyph_matches(witness.bbox, g)])
         ]
     ranges = (
         [g["output_range"] for row in matched for g in row["glyphs"]]
-        if radical else [row["output_range"] for row in matched]
+        if ranged else [row["output_range"] for row in matched]
     )
     result = {
         "id": witness.identity,
@@ -139,7 +140,7 @@ def compare_witness(
         not matched
         or any(row["page"] != witness.page or (
             any(not _contains(witness.bbox, g.get("outline_bbox", g["bbox"])) for g in row["glyphs"] if not _metric_root(g))
-            if radical else not _contains(witness.bbox, row["bbox"])
+            if ranged else not _contains(witness.bbox, row["bbox"])
         ) for row in matched)
         or len({row["id"] for row in matched}) != len(matched)
     ):
@@ -147,7 +148,7 @@ def compare_witness(
             "status": "NOT VERIFIED",
             "reason": "unreliable_output_mapping",
         }
-    literal = compare_ranges(witness.expected, ranges, output, offset=offset, separator=b"" if radical else b"\n\n")
+    literal = compare_ranges(witness.expected, ranges, output, offset=offset, separator=b"" if ranged else b"\n\n")
     mapped = literal["status"] != "NOT VERIFIED"
     structural, extra = "NOT VERIFIED", {}
     if mapped and isinstance(witness.structure, AuthoredSpatial):
@@ -171,7 +172,7 @@ def _metric_root(glyph):
 
 
 def _radical_glyph_matches(box, glyph):
-    if _metric_root(glyph):
+    if _metric_root(glyph) or glyph["text"] == SLASH:
         x, y = glyph["origin"]
         return box[0] <= x <= box[2] and box[1] <= y <= box[3]
     return _overlaps(box, glyph.get("outline_bbox", glyph["bbox"]))

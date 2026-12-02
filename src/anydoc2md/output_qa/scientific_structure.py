@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from anydoc2md.output_qa.scientific_fraction_evidence import AuthoredSpatial, load_spatial
+from anydoc2md.output_qa.scientific_fraction_evidence import SPATIAL_REFERENCES, AuthoredSpatial, load_spatial
 from anydoc2md.output_qa.scientific_polynomial import compose, parse_glyphs
 
 CONTRACT = "scientific-structure-reference-1"
@@ -17,7 +17,7 @@ class Structure:
 
 
 def load_structure(value) -> Structure | AuthoredSpatial:
-    if isinstance(value, dict) and value.get("kind") in ("fraction", "radical"):
+    if isinstance(value, dict) and value.get("kind") in tuple(SPATIAL_REFERENCES):
         return load_spatial(value)
     if not isinstance(value, dict) or set(value) != {
         "contract",

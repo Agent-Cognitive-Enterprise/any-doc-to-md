@@ -21,6 +21,7 @@ from anydoc2md.format_converters._pdf_scientific_geometry import (
     file_sha256,
     iter_geometry,
 )
+from anydoc2md.output_qa.scientific_fraction_evidence import SPATIAL_REFERENCES
 from anydoc2md.output_qa.scientific_reference import (
     MATH_CONTRACT,
     compare_witness,
@@ -52,7 +53,7 @@ def write_diagnostic(source: Path, directory: Path, options: ExtractionOptions) 
             by_page[witness.page].append(witness)
     checks, pages = [], []
     fraction_pages = {page for page, refs in by_page.items() if any(
-        ref.structure and ref.structure.kind in {"fraction", "radical"} for ref in refs
+        ref.structure and ref.structure.kind in SPATIAL_REFERENCES for ref in refs
     )}
     peak_geometry = region_count = 0
     supplemental = iter_geometry(
@@ -100,7 +101,7 @@ def write_diagnostic(source: Path, directory: Path, options: ExtractionOptions) 
                 if rechecked != content or fraction_geometry["page"] != number:
                     raise ValueError("Scientific fraction visibility did not preserve page mapping")
             for ref in by_page.pop(number, ()):
-                is_fraction = ref.structure and ref.structure.kind in {"fraction", "radical"}
+                is_fraction = ref.structure and ref.structure.kind in SPATIAL_REFERENCES
                 check = compare_witness(
                     ref, fraction_blocks if is_fraction else blocks, content, offset=start,
                     geometry=fraction_geometry if is_fraction else geometry,

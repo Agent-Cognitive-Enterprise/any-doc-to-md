@@ -1,10 +1,21 @@
 # HANDOFF
 
 ## Current objective
-Review the uncommitted ADTM 0.9.1 native-outline residual fixes in
-PRAI's submodule at `0825445`. No scientific release or Ludus delivery.
+Owner review and commit of ADTM 0.10.1 (page-42 chain, review
+residuals closed) in PRAI's submodule at `0450177`. No scientific release or Ludus delivery.
 
 ## Completed in this session
+- December 2 Slice H: folded unreleased 0.10.0 notes into 0.10.1;
+  distinct errors for reused fences/relation glyphs and each qualifier
+  rule, all attacks pinned by message. A trial 0.25 em origin bound was
+  removed after SABRE showed it rejects legitimate receipts. SABRE APPROVE.
+- December 2 Slice G: accept both split not-equals orders and validate
+  continuation and qualifier claims in standalone v2 receipt readback.
+  Added generated-PDF controls and reran matched benchmarks.
+- December 2 Slice F: placed existing spatial operands in a bounded
+  relation sequence, with owned split not-equals, continuation and
+  qualifier. The seven-witness CLI gate records the qualified binding.
+  Candidate discovery ran separately with no witness input.
 - December 2 Slice E: Type 3 fill/stroke/candidate gates isolated by
   tests; binding drift skips by default and fails with
   `ADTM_REQUIRE_NATIVE_OUTLINE=1`; 0.04 em documented as calibrated;
@@ -89,7 +100,22 @@ PRAI's submodule at `0825445`. No scientific release or Ludus delivery.
   one unsafe mapping.
 
 ## Current status
-ADTM 0.9.1 draft: six retained witnesses pass with Poppler-derived
+ADTM 0.10.1 draft: both split orders, a lower continuation, and a
+detached condition are covered without the retained PDF. Readback does
+not authenticate claimed layout; pinned CLI replay does. Fixed
+thresholds are calibrated to one display. ADTM 1,037 passed; PRAI
+backend 6,124 passed, 46 skipped, 13 xfailed. See December 2 Slice H
+and `/home/user/prai-research-archive/adtm-chain-residuals-20261202-rR1YxsBA/REPRODUCE.md`.
+
+Historical ADTM 0.10.0: the six existing witnesses and the page-42 chain
+pass in one diagnostic CLI run on PyMuPDF 1.27.2.2. The chain retains
+the printed domain restriction and does not algebraically simplify.
+Unsupported cancellation marks withhold structure and keep raw paint
+regions. ADTM 1,023 passed; full local PRAI backend 6,124 passed,
+46 skipped, 13 xfailed. Reproduction: `/home/user/prai-research-archive/adtm-chain-20261202-A0GmrYyP/REPRODUCE.md`.
+See December 2 Slice F for the evidence seal and discovery results.
+
+Historical ADTM 0.9.1: six retained witnesses pass with Poppler-derived
 sign boxes and same-engine supervised replay on PyMuPDF 1.27.2.2.
 This is neither human annotation nor independent contour verification
 by the receipt reader. Unsupported paint or bindings withhold native
@@ -105,8 +131,8 @@ cannot be deployed under the owner's current sync freeze.
 
 ADTM 0.7.0 draft: 956 local tests passed with both real development
 witnesses opted in. Page 42 emits `\frac{x^{2} + 3x}{x + 3}` in its
-diagnostic receipt only; the LaTeX is not in Markdown. The later page
-42 equality chain and whole-document fidelity are not verified.
+diagnostic receipt only; the LaTeX is not in Markdown. At that point
+the later chain and whole-document fidelity were unverified.
 Evidence: `/home/user/prai-research-archive/adtm-page42-20261201-eACJgwmh`. See `docs/progress/20261201.md`.
 Slice 6 residuals evidence: `/home/user/prai-research-archive/adtm-fraction-residuals-20261201-yrKP1GEi/REPRODUCE.md`.
 Replay follow-up: `/home/user/prai-research-archive/adtm-fraction-replay-20261201-PyylVeUI/REPRODUCE.md`.
@@ -153,11 +179,18 @@ The 0.4.1 follow-up's 107-file local seal is `d8847acbd7a57c903bf98b7289cbadaee5
 No independent off-host backup verified.
 
 ## Next step
-Owner review and commit of ADTM 0.9.1. Qualification runs must set
+Owner reviews and commits ADTM 0.10.1, then updates PRAI's gitlink. Qualification runs must set
 `ADTM_REQUIRE_NATIVE_OUTLINE=1`. Do not lift the document-level gate or
 generalize this result to other native paint paths.
 
 ## Important files
+- src/anydoc2md/output_qa/scientific_chain.py
+- src/anydoc2md/output_qa/scientific_chain_layout.py
+- src/anydoc2md/output_qa/scientific_chain_evidence.py
+- src/anydoc2md/output_qa/scientific_spatial_receipt.py
+- tests/test_scientific_chain.py
+- tests/test_scientific_chain_condition.py
+- tests/fixtures/siyavula-page-42-chain.json
 - src/anydoc2md/format_converters/_pdf_glyph_outlines.py
 - src/anydoc2md/format_converters/_pdf_outline_fonts.py
 - tests/test_scientific_native_outline.py
@@ -190,4 +223,4 @@ publication. Before updating PRAI's gitlink, the new ADTM commit must
 be made available by the owner.
 
 ## Last updated
-2026-12-02 04:47 UTC
+2026-12-02 06:42 UTC
