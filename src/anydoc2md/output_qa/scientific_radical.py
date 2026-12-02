@@ -3,6 +3,9 @@
 from dataclasses import dataclass
 
 ROOT = "\u221a"
+# The sign's joining tip can extend slightly past the radicand's metric
+# left edge even with disjoint ink. This is not a paint-overlap exemption.
+_MAX_JOIN_SIDE_OVERLAP_EM = 0.04
 
 
 def union(*boxes):
@@ -51,6 +54,7 @@ class Radical:
     vinculum: object
     radicand: object
     bbox: tuple
+    outline: dict | None = None
 
     @property
     def latex(self):
@@ -64,15 +68,19 @@ class Radical:
             "degree": self.degree,
             "bar": {"seqno": self.vinculum.seqno, "bbox": self.vinculum.bbox},
             "radicand": self.radicand.evidence(),
-        }
+        } | ({"outline": self.outline} if self.outline is not None else {})
 
 
 def root_candidate(glyphs, bars, sign, bar, descend):
     owner, root = sign
     em = root["size"]
     root_box = root["bbox"]
+    outline = root.get("outline_evidence")
     x0, y0, x1, _ = bar.bbox
-    if root["direction"] != (1.0, 0.0) or not sign_contact(root_box, bar.bbox):
+    if (
+        root["direction"] != (1.0, 0.0) or not sign_contact(root_box, bar.bbox)
+        or (outline is not None and outline["vinculum_seqno"] != bar.seqno)
+    ):
         return None
     index, child, radical_box = None, [], root_box
     for item in glyphs:
@@ -81,7 +89,7 @@ def root_candidate(glyphs, bars, sign, bar, descend):
             continue
         a, b, c, _ = glyph["bbox"]
         if (
-            a >= max(root_box[2] - em * 0.02, x0 - em * 0.12)
+            a >= max(root_box[2] - em * _MAX_JOIN_SIDE_OVERLAP_EM, x0 - em * 0.12)
             and c <= x1 + em * 0.12
             and b >= y0
         ):
@@ -112,4 +120,5 @@ def root_candidate(glyphs, bars, sign, bar, descend):
         bar,
         operand,
         union(radical_box, bar.bbox, operand.bbox),
+        outline,
     )

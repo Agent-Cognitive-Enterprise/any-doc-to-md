@@ -60,7 +60,7 @@ def attach_paint(page, blocks, log, clipping: bool, *, certify_prefix=False):
     traces = [
         {
             key: trace[key]
-            for key in ("seqno", "type", "opacity", "dir", "bbox", "chars")
+            for key in ("seqno", "type", "opacity", "dir", "bbox", "chars", "color")
         }
         for trace in page.get_texttrace()
     ]

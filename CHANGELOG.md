@@ -8,6 +8,39 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 _(nothing yet)_
 
+## 0.9.1 — 2026-12-02
+
+0.9.0 was an unreleased review draft; its changes are folded in here.
+
+### Added
+
+- Diagnostic native radical reconstruction on the qualified PyMuPDF
+  1.27.2.2 bindings. Embedded font identity, glyph ID, page transform,
+  contour contact, and paint order are recorded and compared in a
+  supervised same-engine replay from the pinned input. This replay is a
+  reproducibility check, not independent paint certification.
+- Unsupported bindings, unmeasured potentially overlapping glyphs, later
+  Type 3 paint, uncomparable font streams and exhausted work budgets
+  withhold native radicals. This profile does not render pages, perform
+  OCR, or publish Markdown.
+- Additive receipt fields: radical trees may carry `outline`; mapped
+  glyphs may carry `outline_bbox` and `outline_evidence`.
+
+### Fixed
+
+- Retained page-40 radical sign boxes are remeasured from Poppler output,
+  separately from the ADTM parser; the previous boxes did not contain
+  the measured sign contours.
+
+### Changed
+
+- The radical parser allows up to 0.04 em (was 0.02 em) of join-side
+  metric overlap between the sign and its operand. The value is
+  calibrated on four retained signs and is not validated on other fonts.
+- Native outline tests skip with an explicit reason on PyMuPDF versions
+  other than 1.27.2.2; set `ADTM_REQUIRE_NATIVE_OUTLINE=1` to make them
+  fail. The runtime withholds native radicals on those versions.
+
 ## 0.8.0 — 2026-12-01
 
 ### Added

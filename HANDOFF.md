@@ -1,11 +1,23 @@
 # HANDOFF
 
 ## Current objective
-Review the uncommitted ADTM 0.8.0 radical diagnostic in PRAI's
-submodule, based on committed `0370110`. No scientific release or
-Ludus delivery.
+Review the uncommitted ADTM 0.9.1 native-outline residual fixes in
+PRAI's submodule at `0825445`. No scientific release or Ludus delivery.
 
 ## Completed in this session
+- December 2 Slice E: Type 3 fill/stroke/candidate gates isolated by
+  tests; binding drift skips by default and fails with
+  `ADTM_REQUIRE_NATIVE_OUTLINE=1`; 0.04 em documented as calibrated;
+  CHANGELOG consolidated into 0.9.1. Two SABRE rounds (APPROVE WITH
+  RESIDUALS); all residuals addressed.
+- December 2 Slice D: remeasured all four retained sign boxes with
+  Poppler, documented and tested the operand overlap boundary, and
+  made unsupported bindings fail qualification. Added fail-closed
+  native paint and work-limit controls.
+- December 2 Slice C: extracted bounded embedded-font outlines from the
+  actual native text-paint device, bound a unique contour-to-vinculum
+  join, and ran same-engine comparison. Original sign box adjustments
+  were challenged; preserved as historical evidence only.
 - December 2 Slice B: outline model labelled experimental; native
   detached-rule test isolates the outline gate (979 passed); overpaint
   barrier documented. SABRE APPROVE WITH RESIDUALS, all addressed.
@@ -77,12 +89,17 @@ Ludus delivery.
   one unsafe mapping.
 
 ## Current status
-ADTM 0.8.0 draft: native PDF radicals map literally but cannot qualify
-structure without trusted sign outlines. The generated detached-rule
-control is withheld; page 41 and 42 gates still pass. ADTM 980 passed.
-Evidence: `/home/user/prai-research-archive/adtm-detached-rule-20261202-QJGKz0Rc/REPRODUCE.md`. Previous positive claims
-are superseded; no outline extractor or OCR was implemented.
-Full local PRAI backend: 6,124 passed, 46 skipped, 13 xfailed.
+ADTM 0.9.1 draft: six retained witnesses pass with Poppler-derived
+sign boxes and same-engine supervised replay on PyMuPDF 1.27.2.2.
+This is neither human annotation nor independent contour verification
+by the receipt reader. Unsupported paint or bindings withhold native
+radical structure. No raster profile, OCR, qualified Markdown or
+consumer delivery. ADTM default: 1,009 passed, 3 skipped; qualification
+(retained PDF + `ADTM_REQUIRE_NATIVE_OUTLINE=1`): 1,012 passed. PRAI
+backend (Slice D): 6,124 passed, 46 skipped, 13 xfailed. PyMuPDF is not
+pinned (owner decision); confirm 1.27.2.2 per host before relying on it.
+PRAI's `prai_remote test <host> adtm` does not set the variable.
+Reproduction: `/home/user/prai-research-archive/adtm-outline-review-20261202-Mvc9ggx8/REPRODUCE.md`. See December 2 Slice D.
 Managed Linux/macOS/Windows not tested because the unreviewed package
 cannot be deployed under the owner's current sync freeze.
 
@@ -136,11 +153,14 @@ The 0.4.1 follow-up's 107-file local seal is `d8847acbd7a57c903bf98b7289cbadaee5
 No independent off-host backup verified.
 
 ## Next step
-Owner review and commit of the 0.8.0 draft; SABRE residual review done.
-Run the combined retained gate and default generated-PDF controls. Do not lift the
-document-level gate or generalize the result to other shapes.
+Owner review and commit of ADTM 0.9.1. Qualification runs must set
+`ADTM_REQUIRE_NATIVE_OUTLINE=1`. Do not lift the document-level gate or
+generalize this result to other native paint paths.
 
 ## Important files
+- src/anydoc2md/format_converters/_pdf_glyph_outlines.py
+- src/anydoc2md/format_converters/_pdf_outline_fonts.py
+- tests/test_scientific_native_outline.py
 - src/anydoc2md/output_qa/scientific_radical.py
 - tests/test_scientific_radical.py
 - docs/specs/scientific-recognizer-interface.md
@@ -170,4 +190,4 @@ publication. Before updating PRAI's gitlink, the new ADTM commit must
 be made available by the owner.
 
 ## Last updated
-2026-12-02 01:14 UTC
+2026-12-02 04:47 UTC

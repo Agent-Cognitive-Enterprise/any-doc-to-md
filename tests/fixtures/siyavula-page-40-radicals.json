@@ -9,12 +9,12 @@
       "bbox": [143.6, 244.2, 163.7, 257],
       "expected": "3√y3",
       "evidence_type": "rendered_source",
-      "annotation": "Physical page 40, example 16 step 2. Source render SHA-256 471470e8cf7fc02f10a78ffc297d4eee1ff820dd27bf1b7d502e293667e50c1e.",
+      "annotation": "Physical page 40, example 16 step 2. Sign bounds from Poppler SVG measurement SHA-256 6c307b1f3658c1fcfde9d1ba359952a741b4d7caf4e3c0d977c322d94f79bab5.",
       "interpretation": "The cube root covers y cubed.",
       "qualifiers": ["The equality and surrounding prose are outside this witness."],
       "relationships": ["The left small 3 is the root index; the right raised 3 is attached to y under the bar."],
       "structure": {"contract": "scientific-radical-reference-1", "kind": "radical", "tree": {
-        "kind": "radical", "degree": "3", "sign_bbox": [144.7, 244.4, 153.9, 257], "index_bbox": [145.7, 245.4, 149.5, 250.8],
+        "kind": "radical", "degree": "3", "sign_bbox": [144.3, 243.7, 154.4, 256.7], "index_bbox": [145.7, 245.4, 149.5, 250.8],
         "bar_bbox": [153.65, 244.59, 163.36, 244.59],
         "radicand": {"kind": "glyph_run", "tokens": ["y^{3}"], "bbox": [153.6, 245.1, 163, 256]}
       }}
@@ -22,7 +22,7 @@
     {
       "id": "p40-example16-cube-27",
       "page": 2,
-      "bbox": [203.8, 244.8, 222.6, 256],
+      "bbox": [203.8, 244.7, 222.6, 256],
       "expected": "3√27",
       "evidence_type": "rendered_source",
       "annotation": "Physical page 40, second radical in example 16 step 2; same pinned render.",
@@ -30,7 +30,7 @@
       "qualifiers": [],
       "relationships": ["The following equality is not under the rule."],
       "structure": {"contract": "scientific-radical-reference-1", "kind": "radical", "tree": {
-        "kind": "radical", "degree": "3", "sign_bbox": [205, 244.8, 212.55, 255.1], "index_bbox": [205.9, 244.85, 209.75, 250.1],
+        "kind": "radical", "degree": "3", "sign_bbox": [204.1, 244.2, 213.0, 255.2], "index_bbox": [205.9, 244.85, 209.75, 250.1],
         "bar_bbox": [212.27, 245.09, 222.23, 245.09],
         "radicand": {"kind": "glyph_run", "tokens": ["2", "7"], "bbox": [212.1, 245.5, 222.4, 256]}
       }}
@@ -38,7 +38,7 @@
     {
       "id": "p40-example17-cube-8t",
       "page": 2,
-      "bbox": [144.3, 670.35, 166.2, 682.7],
+      "bbox": [144.3, 670.1, 166.2, 682.7],
       "expected": "3√8t3",
       "evidence_type": "rendered_source",
       "annotation": "Physical page 40, first radical in example 17 step 1; same pinned render.",
@@ -46,7 +46,7 @@
       "qualifiers": [],
       "relationships": ["The exponent belongs to t; 8 is a coefficient inside the radical."],
       "structure": {"contract": "scientific-radical-reference-1", "kind": "radical", "tree": {
-        "kind": "radical", "degree": "3", "sign_bbox": [145.1, 670.55, 153, 681.1], "index_bbox": [146.4, 670.4, 150.2, 675.7],
+        "kind": "radical", "degree": "3", "sign_bbox": [144.6, 669.6, 153.5, 680.7], "index_bbox": [146.4, 670.4, 150.2, 675.7],
         "bar_bbox": [152.72, 670.81, 165.77, 670.81],
         "radicand": {"kind": "glyph_run", "tokens": ["8", "t^{3}"], "bbox": [152.6, 670.8, 165.5, 682.7]}
       }}
@@ -54,7 +54,7 @@
     {
       "id": "p40-example17-cube-125p",
       "page": 2,
-      "bbox": [210.4, 671, 245.3, 683.7],
+      "bbox": [210.4, 670.7, 245.3, 683.7],
       "expected": "3√125p3",
       "evidence_type": "rendered_source",
       "annotation": "Physical page 40, second radical in example 17 step 1; same pinned render.",
@@ -62,7 +62,7 @@
       "qualifiers": [],
       "relationships": ["The final raised 3 belongs to p, not the coefficient or the root index."],
       "structure": {"contract": "scientific-radical-reference-1", "kind": "radical", "tree": {
-        "kind": "radical", "degree": "3", "sign_bbox": [211.4, 671.1, 221, 683.7], "index_bbox": [212.45, 672.05, 216.4, 677.5],
+        "kind": "radical", "degree": "3", "sign_bbox": [211.1, 670.2, 221.3, 683.2], "index_bbox": [212.45, 672.05, 216.4, 677.5],
         "bar_bbox": [220.57, 671.32, 244.99, 671.32],
         "radicand": {"kind": "glyph_run", "tokens": ["1", "2", "5", "p^{3}"], "bbox": [220.4, 671.8, 244.8, 682.7]}
       }}

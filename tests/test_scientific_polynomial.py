@@ -7,7 +7,11 @@ import pytest
 
 from anydoc2md.cli import main
 from anydoc2md.format_converters._pdf_scientific import _protected_page
-from anydoc2md.format_converters._pdf_scientific_geometry import file_sha256, iter_geometry
+from anydoc2md.format_converters._pdf_scientific_geometry import (
+    GeometrySelection,
+    file_sha256,
+    iter_geometry,
+)
 from anydoc2md.output_qa.scientific_polynomial import parse_expression, parse_glyphs
 from anydoc2md.output_qa.scientific_structure import check_structure, load_structure
 
@@ -64,7 +68,7 @@ def test_form_does_not_clear_later_or_overpainted_glyphs(tmp_path, overpaint):
         page.insert_text((20, 70), "After")
         path = tmp_path / "forms.pdf"
         doc.save(path)
-    row = next(iter_geometry(path, certify_prefix=True))
+    row = next(iter_geometry(path, selection=GeometrySelection(certify_prefix=True)))
     blocks = {b["source_literal"]: b for b in _protected_page(row, 0)[1]}
     assert {g["visibility"] for g in blocks["Before"]["glyphs"]} == (
         {"uncertain"} if overpaint else {"visible"}

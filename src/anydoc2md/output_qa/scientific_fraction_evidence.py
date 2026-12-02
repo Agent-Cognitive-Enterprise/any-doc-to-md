@@ -20,6 +20,7 @@ from anydoc2md.output_qa.scientific_radical import (
     sign_contact,
     union,
 )
+from anydoc2md.output_qa.scientific_outline_receipt import valid_outline_claim
 
 CONTRACT = "scientific-fraction-reconstruction-2"
 REFERENCE = "scientific-fraction-reference-1"
@@ -205,7 +206,8 @@ def _read_tree(row, depth, owners: _Ownership):
         _fields(row, "kind bar numerator denominator") and row["kind"] == "fraction"
     )
     radical = (
-        _fields(row, "kind bar sign index degree radicand") and row["kind"] == "radical"
+        (_fields(row, "kind bar sign index degree radicand") or
+         _fields(row, "kind bar sign index degree radicand outline")) and row["kind"] == "radical"
     )
     if not depth or not (fraction or radical):
         raise ValueError("Invalid fraction tree")
@@ -227,6 +229,8 @@ def _read_tree(row, depth, owners: _Ownership):
         ):
             raise ValueError("Invalid radical index")
         sign_box = _own_glyph(owners, sign, ROOT)
+        if "outline" in row and not valid_outline_claim(row["outline"], seq, box, sign_box):
+            raise ValueError("Invalid radical contour evidence")
         index_box = _own_glyph(owners, index, degree) if index is not None else sign_box
         child, child_box = _read_tree(row["radicand"], depth - 1, owners)
         if (

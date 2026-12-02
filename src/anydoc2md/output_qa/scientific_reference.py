@@ -138,7 +138,7 @@ def compare_witness(
     if (
         not matched
         or any(row["page"] != witness.page or (
-            any(not _contains(witness.bbox, g["bbox"]) for g in row["glyphs"] if not _metric_root(g))
+            any(not _contains(witness.bbox, g.get("outline_bbox", g["bbox"])) for g in row["glyphs"] if not _metric_root(g))
             if radical else not _contains(witness.bbox, row["bbox"])
         ) for row in matched)
         or len({row["id"] for row in matched}) != len(matched)
@@ -174,7 +174,7 @@ def _radical_glyph_matches(box, glyph):
     if _metric_root(glyph):
         x, y = glyph["origin"]
         return box[0] <= x <= box[2] and box[1] <= y <= box[3]
-    return _overlaps(box, glyph["bbox"])
+    return _overlaps(box, glyph.get("outline_bbox", glyph["bbox"]))
 
 
 def compare_ranges(

@@ -171,72 +171,103 @@ Permanent retained-document gate: set
 Physical pages 41 and 42 map to subset pages 3 and 4. Generated PDFs
 cover both fraction paint forms and nesting without the retained source.
 
-### Bounded radical witnesses (0.8.0)
+### Bounded radical witnesses (0.9.1)
 
-`scientific-radical-reference-1` records an authored root degree,
-render-anchored sign and index bounds, vinculum bounds and radicand tree. A witnessed rectangle
-can select exact UTF-8 glyph slices inside multiple PDF text blocks,
-without selecting nearby prose. For a native sign without outline
-geometry, the glyph origin selects the literal slice; that selection
-does not assert containment of the rendered sign or placement of its
-hook. Literal PASS is not structural qualification.
+The authored radical reference pins sign/index bounds, the vinculum and
+the radicand tree. Exact UTF-8 glyph ranges can cross PDF blocks without
+including nearby prose. Origin-based fallback only maps literal text;
+it does not establish rendered containment or structural validity.
 
-The spatial model requires explicit outline-derived sign bounds for
-contact, index position and radicand coverage. Native PDF extraction
-does not supply that evidence: neither a font-metric rectangle nor
-the paint log's padded single-glyph bound is an outline. Native
-radical structure is therefore withheld, including when the padded
-box overlaps a detached rule. The old paint-join visibility exception
-is removed. Synthetic outline-model tests exercise the shared
-parser and readback thresholds; they do not qualify PDF ink. The
-outline model, readback and `scientific-radical-reconstruction-1`
-are experimental: no runtime component supplies `outline_bbox`, so
-no CLI run emits a radical reconstruction.
+On PyMuPDF 1.27.2.2, the referenced-page vector pass takes the glyph ID and
+effective transform from native text paint, matches the font program's
+digest to one embedded PDF resource, and binds the operation to the text
+trace. A sampled point evaluated on an actual line or cubic contour must
+lie strictly inside the horizontal stroke near its start. Sheared or
+rotated stroke transforms are withheld, since a horizontal projected
+centerline does not establish axis-aligned cap geometry. The padded
+paint box and font metrics cannot prove contact. Sampling may withhold
+valid contact; it is not a general curve-intersection solver.
 
-Future outline evidence alone will not make the path reachable. In
-typeset radicals the vinculum is painted after the sign and touches
-it, so the sign's paint bound is overpainted and its visibility is
-`uncertain`; the parser requires every glyph to be `visible`. A future
-producer must also prove that the only later paint over the sign is
-the owned vinculum and that it does not hide sign ink, with negative
-controls for a second occluder. The removed paint-join exception did
-this with padded bounds and must not be restored in that form. The
-draft's native lower-sign occluder test was dropped because the
-outline gate refuses first; re-add a native-PDF second-occluder test
-together with any outline producer or join rule.
-An enclosing rectangular panel fill that precedes the glyphs is not a
-candidate rule for either fractions or radicals. Ambiguous boundaries
-and extraneous rules are withheld.
+Only one later dark opaque stroke can own that contact. Other potentially
+overlapping paint withholds qualification. Later text is checked against
+the sign contour using individual native glyph bounds, including later
+glyphs in the same paint operation. An unknown glyph in a potentially
+overlapping run or any later Type 3 text refuses certification. MuPDF
+derives Type 3 glyph bounds by running the charproc; this rule does not
+rely on those bounds. Tests isolate the rule for filled text (with
+misreported Type 3 bounds), stroked text and Type 3 sign candidates;
+Type 3 text painted before any sign does not refuse. The outline path can clear
+the sign's uncertain flag only for the selected join. Unresolved clipping,
+groups and rotated pages withhold structure.
 
-The combined retained gate verifies literal mapping for all four
-CMEX signs, then withholds structure and LaTeX; page 41 and 42 still
-pass. The generated native PDF regression reproduces a detached
-vinculum despite an apparently overlapping padded paint bound. No
-outline acquisition, rasterization, or mathematical OCR is implemented.
+The comparison pass accepts unfiltered or plain Flate font streams,
+preflights the reported encoded length and caps Flate output at 2 MiB
+per font. An embedded program that cannot be compared withholds the
+page's outline evidence rather than making another font look unique.
+Up to 64 resources, 80 outlines, 256 commands per outline and
+2,000 later glyph checks are considered per page. The page item budget
+also charges the paint log and native text glyph visits; the pass asks
+MuPDF to abort when that budget is exhausted. These are work and
+decoder bounds, not a native heap guarantee. The initial PDF engine
+load and operations between callbacks remain subject to the supervised
+worker's process limits where available, not Python's font decoder cap.
 
-`scientific-radical-reconstruction-1` (experimental; not currently
-emitted by any CLI run) records the recursive tree and
-the glyph-range mapping. `glyph_ranges` correspond one-to-one to
-`glyph_ids`; fractional block maps remain separate. Radical literals
-concatenate the ordered glyph slices without a separator.
-Nested radical and fraction nodes share the spatial parser, using
-polynomial glyph runs as leaves. Composite fraction extents use the
-raw painted path bounds (the centerline for a stroke) and child extents,
-matching readback. Expanded stroke bounds are still used for split,
-overlap, and witness-containment checks. Maximum 80 glyphs, seven candidate
-rules and three spatial levels per witness, and 64 combined spatial
-annotations per input. Adjacent roots need separate non-overlapping
-witnesses; a general algebraic sequence parser is not provided.
-Every spatial witness triggers the existing supervised type-exact
-PDF replay. Mathematical OCR is deferred; see the
-[proposed recognizer interface](scientific-recognizer-interface.md).
+The joining tip can extend slightly past an operand's metric left edge
+without overlap of painted ink. The parser permits at most 0.04 em of
+join-side metric overlap, up from the model's 0.02 em, while retaining
+the bar-span and native paint checks. This allowance does not authorize
+overpainting or relax sign-to-rule contact. Generated tests cover both
+sides of the cutoff at two font sizes. The cap is calibrated, not
+derived: the four retained CMEX/CMSY signs measure 0.0199-0.0203 em and
+0.04 em is about twice that. It is unvalidated on other fonts.
+
+The retained CLI gate verifies all four CMEX/CMSY page-40 roots and the
+page 41/42 witnesses. The sign boxes were measured from Poppler's
+positioned SVG contours, separately from ADTM, with one uniform margin
+for renderer variation. No external human re-annotation is claimed.
+Generated PDFs cover contact, detachment, competing rules, lower-sign
+overpaint and unequal axis scaling. Only stroked vincula qualify;
+filled TeX rules remain unsupported. The dependency is not pinned and
+the runtime withholds structure on other bindings, including legacy
+fitz-only installs. Generated tests that need native evidence skip with
+an explicit reason on other bindings, so the default `python -m pytest -q`
+stays usable; binding-independent controls (runtime withholding, legacy
+import, font decoding) always run. Qualification runs must set
+`ADTM_REQUIRE_NATIVE_OUTLINE=1`, which turns those skips into failures:
+
+```bash
+ADTM_REQUIRE_NATIVE_OUTLINE=1 \
+ADTM_SIYAVULA_DEVELOPMENT_PDF=/path/to/sealed.pdf \
+python -m pytest -q tests/test_scientific_native_outline.py \
+  tests/test_scientific_radical.py
+```
+
+PRAI's `prai_remote test <host> adtm` preset does not set the variable,
+so a managed host on another binding reports skips, not failures.
+The opt-in retained gate always fails on unsupported bindings. PRAI
+declares `PyMuPDF>=1.26.0`; confirm 1.27.2.2 on each host before relying
+on native radical evidence there.
+Nested roots and
+mixed fraction/root trees are covered by model tests. No rasterization
+or mathematical OCR is used.
+
+The radical receipt retains glyph ranges and records the font xref and
+digest, glyph ID, transform, contour digest, paint and stroke order,
+stroke width and contact point. Ordered glyph slices have no separator.
+Composite fraction extents still use raw path bounds with child
+extents; split and overlap checks include stroke padding. Spatial parsing
+is limited to 80 glyphs, seven rules and three spatial levels per witness,
+and 64 spatial annotations per input. Adjacent roots require disjoint
+witnesses. The same PDF engine replays the entire receipt, excluding
+timing; this is not independent pixel-level paint certification. The
+receipt schema checks shape and internal geometry only, not PDF hashes
+or contours independently of that replay.
 
 `scientific-quality-3` distinguishes raw extraction, mapping, literal
 and structural status. After all three regional checks pass, optional
 `--reconstruct-math` records `scientific-reconstruction-1` (or
 `scientific-fraction-reconstruction-2` and
-`scientific-radical-reconstruction-1` for spatial witnesses; the radical
-contract is experimental and not currently emitted), including
+`scientific-radical-reconstruction-1` for spatial witnesses), including
 the checked LaTeX expression and its source basis. Markdown in staging
 remains literal; the expression goes only in the quality receipt.
 Document coverage and consumer eligibility remain withheld. An exit 1

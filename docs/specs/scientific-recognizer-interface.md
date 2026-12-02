@@ -37,13 +37,10 @@ payloads. A suitable later acceptance gate would include negative
 controls for look-alike symbols, occlusion, overbar scope, clip and
 coordinate transforms, and a disjoint retained corpus for evaluation.
 
-Radical outlines have a second prerequisite. A typeset vinculum is
-painted after the sign and touches it, so current visibility marks
-the sign `uncertain` and the spatial parser refuses it even with an
-outline. Any outline producer must pair the outline with join evidence
-that the owned vinculum is the only later paint over the sign and
-does not hide its ink; see the bounded radical section of
-[the remediation spec](scientific-adversarial-remediation.md).
+A recognition proposal must not bypass the native radical evidence gate.
+The current producer obtains contours from native font paint and verifies
+a unique later vinculum; it does not identify arbitrary drawings as
+glyphs. Raster fallback was unnecessary for the retained witnesses.
 
 ## Resource and publication policy
 

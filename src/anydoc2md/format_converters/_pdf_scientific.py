@@ -15,6 +15,7 @@ from typing import BinaryIO
 from anydoc2md.extraction import ExtractionOptions
 from anydoc2md.format_converters._pdf_scientific_geometry import (
     GEOMETRY_CONTRACT,
+    GeometrySelection,
     block_risks,
     block_text,
     file_sha256,
@@ -55,15 +56,22 @@ def write_diagnostic(source: Path, directory: Path, options: ExtractionOptions) 
     )}
     peak_geometry = region_count = 0
     supplemental = iter_geometry(
-        source, source_digest, budget, certify_prefix=True,
-        page_numbers=fraction_pages if not options.reconstruct else (),
+        source, source_digest, budget, selection=GeometrySelection(
+            certify_prefix=True,
+            page_numbers=fraction_pages if not options.reconstruct else (),
+            outline_pages=fraction_pages,
+        ),
+    )
+    selection = GeometrySelection(
+        certify_prefix=options.reconstruct,
+        outline_pages=fraction_pages if options.reconstruct else (),
     )
     with (
         closing(supplemental),
         TemporaryFile(dir=directory) as regions,
         (directory / "index.md").open("wb") as output,
     ):
-        for geometry in iter_geometry(source, source_digest, budget, certify_prefix=options.reconstruct):
+        for geometry in iter_geometry(source, source_digest, budget, selection=selection):
             number = geometry["page"]
             pages.append(
                 {
@@ -170,6 +178,8 @@ def _mapped_glyphs(block, index, position):
                         "bbox": ch.get("ink_bbox", ch["bbox"]), "origin": ch["origin"],
                         "size": span["size"], "direction": tuple(line["dir"]),
                         "visibility": ch["visibility"],
+                        **({"outline_bbox": ch["outline_bbox"], "outline_evidence": ch["outline_evidence"]}
+                           if "outline_evidence" in ch else {}),
                         "paint_seqnos": ch["paint_seqnos"],
                         "output_range": (position, end),
                     }

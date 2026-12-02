@@ -810,9 +810,12 @@ Markdown. See the [scientific profile and qualification limits](docs/specs/scien
 `--reconstruct-math --scientific-reference FILE` can add a narrow,
 independently witnessed expression to the scientific quality receipt.
 Native PDF diagnostics support bounded polynomials and stacked
-fractions. Radical witnesses can verify literal mappings, but structural
-qualification is withheld until sign outlines can be established; the
-radical structure model is experimental and has no runtime producer.
+fractions. On qualified PyMuPDF 1.27.2.2 bindings, witnessed radicals can
+also use embedded-font outlines and verified contour contact with a
+single painted rule. Unsupported bindings or paint withhold structure.
+The native outline tests skip with an explicit reason on other
+bindings; set `ADTM_REQUIRE_NATIVE_OUTLINE=1` in qualification runs to
+make them fail instead.
 It requires `--no-images --scientific` and never makes a candidate
 eligible. See [the supported shapes and limits](docs/specs/scientific-adversarial-remediation.md).
 Supported regional witnesses include bounded grouped polynomials with

@@ -10,6 +10,7 @@ import pytest
 import fitz
 
 from anydoc2md import isolated_conversion
+from anydoc2md.format_converters._pdf_glyph_outlines import outline_binding_supported
 from anydoc2md.format_converters._pdf_scientific import _protected_page
 from anydoc2md.format_converters._pdf_scientific_geometry import (
     file_sha256,
@@ -20,6 +21,7 @@ from anydoc2md.output_qa.scientific_fraction_evidence import (
     check_spatial,
     fraction_source_parts,
 )
+from anydoc2md.output_qa.scientific_radical import ROOT
 from anydoc2md.output_qa.scientific_structure import load_structure
 from anydoc2md.output_qa.strict_sidecars import validate_sidecar
 
@@ -62,6 +64,24 @@ def _parse(glyphs, bars):
         {"drawings": bars, "visual_paint": []},
         (0, 0, 100, 100),
     )
+
+
+@pytest.mark.parametrize("em", [10, 20])
+@pytest.mark.parametrize(("overlap", "passes"), [(0.03, True), (0.039, True), (0.041, False)])
+def test_join_side_operand_metric_overlap_is_bounded(em, overlap, passes):
+    glyphs = [
+        _glyph(ROOT, (2, 16, 12, 20), 17, size=em),
+        _glyph("x", (12 - em * overlap, 21, 18, 27), 26),
+    ]
+    node = _parse(glyphs, [_bar(1, 12, 18, 17)])
+    assert (node is not None) == passes
+
+
+def test_outline_claim_does_not_override_invisible_sign():
+    sign = _glyph(ROOT, (2, 16, 12, 20), 17)
+    sign.update(visibility="invisible", outline_evidence={"vinculum_seqno": 1})
+    glyphs = [sign, _glyph("x", (12, 21, 18, 27), 26)]
+    assert _parse(glyphs, [_bar(1, 12, 18, 17)]) is None
 
 
 @pytest.mark.parametrize(
@@ -155,6 +175,7 @@ def retained():
 
 
 def test_retained_page_40_radical_witnesses_cli(tmp_path, retained):
+    assert outline_binding_supported(), f"Unqualified PyMuPDF binding {fitz.VersionBind}"
     source, reference = retained
     combined = json.loads(reference.read_bytes())
     for name in ("siyavula-page-41-polynomial.json", "siyavula-page-42-fraction.json"):
@@ -166,9 +187,16 @@ def test_retained_page_40_radical_witnesses_cli(tmp_path, retained):
     quality = _run(tmp_path, source, path)
     checks = quality["reference_checks"]
     assert len(checks) == 6
-    for check in checks[:4]:
-        assert check["mapping"] == check["literal"] == "PASS"
-        assert check["structural"] == "NOT VERIFIED" and check["reconstruction"] is None
+    for check, body, paint, font_xref, gid in zip(
+        checks[:4], ("y^{3}", "27", "8t^{3}", "125p^{3}"), (7, 9, 19, 21),
+        (71, 95, 95, 71), (16, 25, 25, 16), strict=True,
+    ):
+        assert check["mapping"] == check["literal"] == check["structural"] == "PASS"
+        item = check["reconstruction"]
+        assert item["expression"] == r"$\sqrt[3]{" + body + "}$"
+        native = item["tree"]["outline"]
+        assert (native["font_xref"], native["glyph_id"], native["paint_seqno"]) == (font_xref, gid, paint)
+        assert native["vinculum_seqno"] == paint + 1
     assert [check["reconstruction"]["kind"] for check in checks[4:]] == [
         "polynomial",
         "fraction",

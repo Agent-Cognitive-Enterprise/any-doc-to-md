@@ -129,15 +129,16 @@ def parse_spatial(glyphs, geometry, region):
     """Search for a unique complete tree; the annotation never selects the bar or operands."""
     if not 2 <= len(glyphs) <= MAX_GLYPHS:
         return None
-    # Native PDF glyph extraction does not supply outlines. Paint-log and
-    # font boxes must never serve as substitutes for the radical sign.
+    # Paint-log and font boxes must never substitute for the sign contour.
     if any(g["text"] == ROOT and not valid_box(g.get("outline_bbox")) for g in glyphs):
         return None
     glyphs = [
         g | {"bbox": g["outline_bbox"]} if g["text"] == ROOT else g for g in glyphs
     ]
     if any(
-        g["visibility"] != "visible"
+        (g["visibility"] != "visible" and not (
+            g["visibility"] == "uncertain" and g["text"] == ROOT and g.get("outline_evidence")
+        ))
         or not valid_box(g["bbox"])
         or not encloses(region, g["bbox"])
         for g in glyphs

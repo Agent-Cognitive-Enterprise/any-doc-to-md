@@ -2,10 +2,13 @@
 
 import hashlib
 import re
+from collections.abc import Collection
+from dataclasses import dataclass
 from pathlib import Path
 
 import fitz
 
+from anydoc2md.format_converters._pdf_glyph_outlines import capture_radicals
 from anydoc2md.format_converters._pdf_paint import VISUAL_PAINT
 from anydoc2md.format_converters._pdf_visibility import attach_paint, contains
 from anydoc2md.scientific_budget import ResourceExceeded, ScientificBudget
@@ -29,22 +32,35 @@ def file_sha256(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+@dataclass(frozen=True)
+class GeometrySelection:
+    certify_prefix: bool = False
+    page_numbers: Collection[int] | None = None
+    outline_pages: Collection[int] = ()
+
+
 def iter_geometry(
-    source: Path, digest: str | None = None, budget: ScientificBudget | None = None, *,
-    certify_prefix=False, page_numbers=None,
+    source: Path,
+    digest: str | None = None,
+    budget: ScientificBudget | None = None,
+    *,
+    selection: GeometrySelection = GeometrySelection(),
 ):
     """Yield one page of raw glyphs and paint evidence in PDF extraction order."""
     digest = digest or file_sha256(source)
     with fitz.open(source) as document:
         if budget and len(document) > budget.pages:
             raise ResourceExceeded("scientific page limit exceeded")
-        numbers = range(1, len(document) + 1) if page_numbers is None else sorted(page_numbers)
+        numbers = (
+            range(1, len(document) + 1) if selection.page_numbers is None
+            else sorted(selection.page_numbers)
+        )
         for number in numbers:
             if 1 <= number <= len(document):
-                yield _capture(document[number - 1], number, digest, budget, certify_prefix=certify_prefix)
+                yield _capture(document[number - 1], number, digest, budget, selection)
 
 
-def _capture(page, number: int, digest: str, budget: ScientificBudget | None, *, certify_prefix=False) -> dict:
+def _capture(page, number, digest, budget, selection=GeometrySelection()) -> dict:
     raw = page.get_text(
         "rawdict", flags=fitz.TEXTFLAGS_RAWDICT & ~fitz.TEXT_PRESERVE_IMAGES
     )
@@ -60,7 +76,8 @@ def _capture(page, number: int, digest: str, budget: ScientificBudget | None, *,
             raise ResourceExceeded("scientific page complexity limit exceeded")
     clips = [tuple(path["scissor"]) for path in raw_drawings if path["type"] == "clip"]
     traces, visibility = attach_paint(
-        page, blocks, log, bool(clips) or _has_unresolved_clip(page), certify_prefix=certify_prefix,
+        page, blocks, log, bool(clips) or _has_unresolved_clip(page),
+        certify_prefix=selection.certify_prefix,
     )
     drawings = [
         {
@@ -78,6 +95,11 @@ def _capture(page, number: int, digest: str, budget: ScientificBudget | None, *,
         for path in raw_drawings if path["type"] in {"f", "s", "fs"}
     ]
     paint = [(kind, bbox) for kind, bbox in log if kind in VISUAL_PAINT]
+    if number in selection.outline_pages and not visibility.uncertain and not any(
+        path["type"] in {"group", "clip"} for path in raw_drawings
+    ):
+        if signs := _outline_signs(blocks):
+            _annotate_outlines(signs, capture_radicals(page, log, drawings, traces, budget))
     return {
         "contract": GEOMETRY_CONTRACT,
         "source_sha256": digest,
@@ -92,6 +114,21 @@ def _capture(page, number: int, digest: str, budget: ScientificBudget | None, *,
         "transformation_matrix": tuple(page.transformation_matrix),
         "adapter_dependency": fitz.VersionBind,
     }
+
+
+def _outline_signs(blocks):
+    return [
+        char for block in blocks for line in block["lines"] for span in line["spans"]
+        for char in span["chars"] if char["c"] == "\u221a"
+        and len(char["paint_seqnos"]) == 1 and char["visibility"] in {"visible", "uncertain"}
+    ]
+
+
+def _annotate_outlines(signs, approved):
+    for char in signs:
+        key = char["paint_seqnos"][0], *(round(n, 2) for n in char["origin"])
+        if key in approved:
+            char["outline_bbox"], char["outline_evidence"] = approved[key]
 
 
 def _supported_bar_paint(path) -> bool:
