@@ -190,7 +190,7 @@ def select_candidate(
         gate_results[name] = gates
 
         if options.scientific:
-            gates.append(_scientific_gate(staging_dir))
+            gates.append(_scientific_gate(staging_dir, options))
         if gates_disqualified(gates):
             continue
 
@@ -215,14 +215,16 @@ def select_candidate(
     )
 
 
-def _scientific_gate(directory: Path) -> HardGateResult:
+def _scientific_gate(directory: Path, options: ExtractionOptions) -> HardGateResult:
     from anydoc2md.format_converters._pdf_scientific import QUALITY_CONTRACT, QUALITY_FILE
     from anydoc2md.format_converters._pdf_scientific_geometry import file_sha256
+    from anydoc2md.output_qa.scientific_discovery_receipt import DISCOVERY_QUALITY_CONTRACT
 
     reason = "Scientific quality receipt missing, invalid or no longer matches output"
+    expected_contract = DISCOVERY_QUALITY_CONTRACT if options.discover_math else QUALITY_CONTRACT
     try:
         data = json.loads((directory / QUALITY_FILE).read_text(encoding="utf-8"))
-        if (data.get("contract") == QUALITY_CONTRACT
+        if (data.get("contract") == expected_contract
                 and data.get("diagnostic_markdown_sha256") == file_sha256(directory / "index.md")):
             reason = ("Scientific reference mismatch (FAIL)" if data.get("scientific_fidelity") == "FAIL"
                       else "Scientific fidelity unresolved (NOT VERIFIED)")

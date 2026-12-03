@@ -23,6 +23,7 @@ from anydoc2md.output_qa.scientific_fraction_evidence import (
     verify_authored_spatial,
 )
 from anydoc2md.output_qa.scientific_spatial_receipt import fraction_source_parts
+from anydoc2md.output_qa.scientific_discovery_receipt import verify_discovery_ranges
 from anydoc2md.output_qa.scientific_reference import (
     Witness,
     parse_references,
@@ -97,6 +98,9 @@ def convert_isolated(
         raise ValueError("Opt-in staging must be outside the destination")
     _require_available(destination)
     binding = _pin_fraction_binding(args.source, options, args.timeout_s)
+    if options.discover_math and args.source.stat().st_size > options.budget.source_bytes:
+        raise ResourceExceeded("scientific source byte limit exceeded")
+    discovery_source = file_sha256(args.source) if options.discover_math else None
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".anydoc2md-", dir=destination.parent) as work:
         workspace = Path(work)
@@ -128,7 +132,7 @@ def convert_isolated(
             row.pop("verdict")
         payload["diagnostic_completed"] = False
         if options.scientific and result.output_validation_error is None:
-            _publish_diagnostic(result, publish, payload, binding)
+            _publish_diagnostic(result, publish, payload, binding, discovery_source)
         if staging is None:
             payload["winner_staging_dir"] = None
             for item in payload["adapter_results"]:
@@ -143,7 +147,7 @@ def convert_isolated(
         return payload
 
 
-def _publish_diagnostic(result, destination: Path, payload: dict, binding=None) -> None:
+def _publish_diagnostic(result, destination: Path, payload: dict, binding=None, discovery_source=None) -> None:
     for item, row in zip(
         result.adapter_results, payload["adapter_results"], strict=True
     ):
@@ -154,6 +158,10 @@ def _publish_diagnostic(result, destination: Path, payload: dict, binding=None) 
             path = item.staging_dir / QUALITY_FILE
             raw = path.read_bytes()
             quality = read_strict_sidecar(path, raw)
+            if quality["options"].get("discover_math") is not (
+                True if discovery_source else None
+            ) or (discovery_source and quality["source_sha256"] != discovery_source):
+                raise ValueError("Scientific discovery receipt does not match requested source and mode")
             _verify_diagnostic_binding(quality, item.markdown_path, binding)
             _verify_fraction_geometry(quality, binding)
         except (OSError, ValueError) as exc:
@@ -254,6 +262,7 @@ def _verify_diagnostic_binding(quality: dict, markdown: Path, binding=None) -> N
         raise ValueError("Scientific receipt does not match staged diagnostic Markdown")
     size = markdown.stat().st_size
     with markdown.open("rb") as source:
+        verify_discovery_ranges(quality, source, size)
         for check in quality["reference_checks"]:
             reconstruction = check.get("reconstruction")
             if reconstruction is None:

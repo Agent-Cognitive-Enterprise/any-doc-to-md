@@ -8,6 +8,44 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 _(nothing yet)_
 
+## 0.11.3 — 2026-12-03
+
+0.11.0, 0.11.1 and 0.11.2 were unpublished review drafts; their changes
+are folded in here. Discovery receipts use `scientific-quality-5`; the
+unpublished v4 discovery receipts (float glyph bounds) are rejected
+rather than reinterpreted. Witness and other scientific receipts remain
+`scientific-quality-3`.
+
+### Added
+
+- Experimental `--scientific --no-images --discover-math` proposes native
+  PDF formula regions without reference coordinates. It records glyph byte
+  ranges, glyph and proposal boxes, associated rules, and either an
+  unverified compositional parse or an explicit abstention. References and
+  witnessed reconstruction are not accepted in this mode. Staged Markdown
+  and publication eligibility do not change.
+- Discovery proposal boxes are serialized as integer centipoints
+  (0.01 pt), with lower edges floored and upper edges ceiled exactly, so
+  each stored box contains its source geometry. Detection and parsing
+  keep full-precision coordinates; quantisation happens only when the
+  receipt row is written. Receipt validation checks glyph-box containment
+  and the proposal box's exact quantisation with integer arithmetic, and
+  that referenced rules are eligible horizontal rule records.
+- Oversized proposals record the full region and glyph count with an
+  explicit `proposal_glyph_limit` abstention, leaving other regions and
+  pages available. Page complexity caps still fail diagnostics.
+- Tournament results for discovery receipts report unresolved scientific
+  fidelity, and discovery is never eligible for promotion.
+
+### Changed
+
+- Discovery makes every page eligible for native outline analysis;
+  native geometry records retain glyph font labels for local evidence.
+  Neither change adds font metadata to ordinary Markdown.
+- The 8 MiB receipt cap and 256-page cap are enforced independently; dense
+  discovery runs can reach the byte cap first and then fail explicitly
+  with `resource_exceeded`. Measured sizes are in the discovery spec.
+
 ## 0.10.1 — 2026-12-02
 
 0.10.0 was an unreleased review draft; its changes are folded in here.

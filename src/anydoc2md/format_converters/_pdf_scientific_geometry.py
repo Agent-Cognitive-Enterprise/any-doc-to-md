@@ -36,7 +36,7 @@ def file_sha256(path: Path) -> str:
 class GeometrySelection:
     certify_prefix: bool = False
     page_numbers: Collection[int] | None = None
-    outline_pages: Collection[int] = ()
+    outline_pages: Collection[int] | None = ()
 
 
 def iter_geometry(
@@ -95,8 +95,10 @@ def _capture(page, number, digest, budget, selection=GeometrySelection()) -> dic
         for path in raw_drawings if path["type"] in {"f", "s", "fs"}
     ]
     paint = [(kind, bbox) for kind, bbox in log if kind in VISUAL_PAINT]
-    if number in selection.outline_pages and not visibility.uncertain and not any(
-        path["type"] in {"group", "clip"} for path in raw_drawings
+    if (
+        (selection.outline_pages is None or number in selection.outline_pages)
+        and not visibility.uncertain
+        and not any(path["type"] in {"group", "clip"} for path in raw_drawings)
     ):
         if signs := _outline_signs(blocks):
             _annotate_outlines(signs, capture_radicals(page, log, drawings, traces, budget))

@@ -22,6 +22,8 @@ from anydoc2md.format_converters._pdf_scientific_geometry import (
     iter_geometry,
 )
 from anydoc2md.output_qa.scientific_fraction_evidence import SPATIAL_REFERENCES
+from anydoc2md.output_qa.scientific_discovery import discover_regions
+from anydoc2md.output_qa.scientific_discovery_receipt import DISCOVERY_QUALITY_CONTRACT
 from anydoc2md.output_qa.scientific_reference import (
     MATH_CONTRACT,
     compare_witness,
@@ -64,8 +66,8 @@ def write_diagnostic(source: Path, directory: Path, options: ExtractionOptions) 
         ),
     )
     selection = GeometrySelection(
-        certify_prefix=options.reconstruct,
-        outline_pages=fraction_pages if options.reconstruct else (),
+        certify_prefix=options.reconstruct or options.discover_math,
+        outline_pages=None if options.discover_math else fraction_pages if options.reconstruct else (),
     )
     with (
         closing(supplemental),
@@ -88,7 +90,7 @@ def write_diagnostic(source: Path, directory: Path, options: ExtractionOptions) 
             start = output.tell()
             content, blocks = _protected_page(geometry, start)
             output.write(content)
-            for row in _regions(geometry, blocks):
+            for row in _regions(geometry, blocks, discover=options.discover_math):
                 regions.write((b"," if region_count else b"") + _encoded(row))
                 region_count += 1
                 if regions.tell() > budget.receipt_bytes:
@@ -177,7 +179,8 @@ def _mapped_glyphs(block, index, position):
                     yield {
                         "id": [index, li, si, ci], "text": literal,
                         "bbox": ch.get("ink_bbox", ch["bbox"]), "origin": ch["origin"],
-                        "size": span["size"], "direction": tuple(line["dir"]),
+                        "size": span["size"], "font": span.get("font", ""),
+                        "direction": tuple(line["dir"]),
                         "visibility": ch["visibility"],
                         **({"outline_bbox": ch["outline_bbox"], "outline_evidence": ch["outline_evidence"]}
                            if "outline_evidence" in ch else {}),
@@ -187,7 +190,7 @@ def _mapped_glyphs(block, index, position):
                 position = end
 
 
-def _regions(geometry: dict, blocks: list[dict]) -> list[dict]:
+def _regions(geometry: dict, blocks: list[dict], *, discover=False) -> list[dict]:
     page = geometry["page"]
     rows = [
         {key: value for key, value in row.items()
@@ -229,7 +232,8 @@ def _regions(geometry: dict, blocks: list[dict]) -> list[dict]:
                 "reasons": [reason],
             }
         )
-    return rows + _grid_candidates(page, geometry["drawings"])
+    grids = _grid_candidates(page, geometry["drawings"])
+    return rows + grids + (discover_regions(geometry, blocks, grids) if discover else [])
 
 
 def _rule_axis(path: dict) -> str | None:
@@ -323,7 +327,7 @@ def _write_quality(
     import fitz
 
     payload = {
-        "contract": QUALITY_CONTRACT,
+        "contract": DISCOVERY_QUALITY_CONTRACT if options.discover_math else QUALITY_CONTRACT,
         "geometry_contract": GEOMETRY_CONTRACT,
         "math_contract": MATH_CONTRACT,
         "receipt_math_emitted": any(row.get("reconstruction") for row in evidence.checks),

@@ -1,10 +1,18 @@
 # HANDOFF
 
 ## Current objective
-Owner review and commit of ADTM 0.10.1 (page-42 chain, review
-residuals closed) in PRAI's submodule at `0450177`. No scientific release or Ludus delivery.
+Owner decision on the v5 proposal box form, then review and commit of
+ADTM 0.11.3 native discovery in PRAI's submodule at `1517c95`. No
+scientific release or Ludus delivery.
 
 ## Completed in this session
+- December 3 Slice 2: v5 discovery receipts with exact outward
+  integer-centipoint boxes; measured size, time and RSS; SABRE nits fixed.
+- December 3 Slice 1: corrected the v4 diagnostic veto, tested the
+  independent receipt byte cap and rule bounds, and removed cubic ordering.
+- December 2 Slice J: qualifier regression, local oversize abstention,
+  nested rule ordering, and v4 checks for discovery receipts. Added
+  generated-PDF and readback negative controls.
 - December 2 Slice H: folded unreleased 0.10.0 notes into 0.10.1;
   distinct errors for reused fences/relation glyphs and each qualifier
   rule, all attacks pinned by message. A trial 0.25 em origin bound was
@@ -100,6 +108,14 @@ residuals closed) in PRAI's submodule at `0450177`. No scientific release or Lud
   one unsafe mapping.
 
 ## Current status
+ADTM 0.11.3 draft: 1,124 passed with all seven retained witnesses
+(PyMuPDF 1.27.2.2). PRAI backend: 6,124 passed, 46 skipped, 13 xfailed.
+Discovery receipts are `scientific-quality-5` with integer centipoint
+boxes; the 256-page copy of the sample now fits (6.4 MB), a synthetic
+dense page does not (about 115 pages fit). In-sample scores unchanged
+(25/35 localized, 17/35 exact; one annotator, tuned once). No managed
+sync without rollout approval. Evidence: `docs/progress/20261203.md`, Slice 2.
+
 ADTM 0.10.1 draft: both split orders, a lower continuation, and a
 detached condition are covered without the retained PDF. Readback does
 not authenticate claimed layout; pinned CLI replay does. Fixed
@@ -179,11 +195,16 @@ The 0.4.1 follow-up's 107-file local seal is `d8847acbd7a57c903bf98b7289cbadaee5
 No independent off-host backup verified.
 
 ## Next step
-Owner reviews and commits ADTM 0.10.1, then updates PRAI's gitlink. Qualification runs must set
-`ADTM_REQUIRE_NATIVE_OUTLINE=1`. Do not lift the document-level gate or
-generalize this result to other native paint paths.
+Owner decides whether v5 proposal rows keep float `bbox` beside
+`box_cpt` (current) or drop it; then reviews and commits ADTM 0.11.3 and
+updates PRAI's gitlink. Page-level receipt partitioning is a separate
+investigation. Qualification runs need `ADTM_REQUIRE_NATIVE_OUTLINE=1`.
 
 ## Important files
+- src/anydoc2md/output_qa/scientific_fixed_point.py
+- docs/specs/scientific-math-discovery.md
+- src/anydoc2md/output_qa/scientific_discovery.py
+- tests/test_scientific_discovery.py
 - src/anydoc2md/output_qa/scientific_chain.py
 - src/anydoc2md/output_qa/scientific_chain_layout.py
 - src/anydoc2md/output_qa/scientific_chain_evidence.py
@@ -223,4 +244,4 @@ publication. Before updating PRAI's gitlink, the new ADTM commit must
 be made available by the owner.
 
 ## Last updated
-2026-12-02 06:42 UTC
+2026-12-03 05:36 UTC

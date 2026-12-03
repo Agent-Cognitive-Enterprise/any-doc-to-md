@@ -1,6 +1,6 @@
 """Public extraction options and the initially qualified adapter capabilities."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -15,6 +15,7 @@ class ExtractionOptions:
     reference: Path | None = None
     budget: ScientificBudget = ScientificBudget()
     reconstruct: bool = False
+    discover_math: bool = field(default=False, kw_only=True)
 
     def __post_init__(self) -> None:
         if self.image_policy not in {"full_fidelity", "omit_strict"}:
@@ -29,6 +30,10 @@ class ExtractionOptions:
             raise ValueError("Scientific references require the scientific profile")
         if self.reconstruct and (not self.scientific or self.reference is None):
             raise ValueError("Diagnostic reconstruction requires a scientific reference")
+        if type(self.discover_math) is not bool:
+            raise ValueError("Math discovery must be enabled or disabled")
+        if self.discover_math and (not self.scientific or self.reference is not None):
+            raise ValueError("Math discovery requires the scientific profile without references")
 
     @property
     def omit_images(self) -> bool:
@@ -45,6 +50,8 @@ class ExtractionOptions:
     def to_dict(self) -> dict:
         values = asdict(self)
         values["reference"] = self.reference is not None
+        if not self.discover_math:
+            values.pop("discover_math")
         if not self.scientific:
             values.pop("budget")
             values.pop("reconstruct")

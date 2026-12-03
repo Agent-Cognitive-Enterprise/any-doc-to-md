@@ -60,6 +60,31 @@ def test_supervised_deadline_reaps_worker(tmp_path):
     assert not (target / "scientific-quality.json").exists()
 
 
+def test_discovery_receipt_cap_can_precede_page_cap(tmp_path):
+    source = tmp_path / "dense.pdf"
+    with fitz.open() as doc:
+        for _ in range(3):
+            page = doc.new_page()
+            for i in range(16):
+                page.insert_text((55, 40 + 20 * i), "x+1=2")
+        doc.save(source)
+    for discover in (False, True):
+        options = ExtractionOptions(
+            "omit_strict", "scientific", budget=ScientificBudget(pages=8, receipt_bytes=16_384),
+            discover_math=discover,
+        )
+        result = run_full_tournament(source, tmp_path / "jobs", options=options)
+        assert not result.winner and not result.promoted
+        (adapter,) = result.adapter_results
+        receipt = adapter.staging_dir / "scientific-quality.json"
+        if discover:
+            assert adapter.status == "resource_exceeded" and not receipt.exists()
+            assert "receipt limit exceeded" in adapter.error_message
+            assert not adapter.markdown_path.exists()
+        else:
+            assert adapter.status == "ok" and receipt.is_file()
+
+
 def test_concurrent_scientific_jobs_have_independent_receipts(tmp_path):
     source = tmp_path / "source.pdf"
     _fixture(source, 3, 8)

@@ -828,6 +828,17 @@ alone does not prove qualifier meaning. See the exact thresholds in the
 Set `ADTM_REQUIRE_NATIVE_OUTLINE=1` for scientific qualification; the CLI
 then refuses unsupported PyMuPDF bindings and the receipt records the
 actual binding. Unwitnessed discovery is not qualification.
+
+Use `--scientific --no-images --discover-math` to propose native PDF
+formula regions without supplying coordinates. Discovery is experimental
+and cannot be combined with `--scientific-reference` or
+`--reconstruct-math`. Proposals and abstentions are reported in the
+quality receipt (`scientific-quality-5`, with proposal and glyph boxes in
+outward-rounded integer centipoints); they never replace diagnostic
+text or count as verified reconstruction. On dense PDFs the default
+8 MiB receipt cap can be reached before the 256-page cap; see the
+[discovery limits](docs/specs/scientific-math-discovery.md#receipt-and-limits).
+
 Supported regional witnesses include bounded grouped polynomials with
 spatially verified single-digit powers. This does not qualify the document.
 In `scientific-quality-3`, `receipt_math_emitted` refers only to the

@@ -8,6 +8,7 @@ from anydoc2md.output_qa.scientific_polynomial import parse_expression
 from anydoc2md.output_qa.strict_media import has_encoded_media
 from anydoc2md.scientific_budget import ScientificBudget
 from anydoc2md.output_qa.scientific_fraction_evidence import SPATIAL_RECEIPTS
+from anydoc2md.output_qa.scientific_discovery_receipt import DISCOVERY_QUALITY_CONTRACT, valid_discovery
 from anydoc2md.output_qa.scientific_spatial_receipt import fraction_source_parts
 from anydoc2md.output_qa.scientific_reconstruction import valid_expression
 
@@ -147,14 +148,18 @@ def _quality(value) -> bool:
             "statistics adtm_version",
             "executable_provenance",
         )
-        and value["contract"] == "scientific-quality-3"
+        and _options(value["options"])
+        and value["contract"] == (
+            DISCOVERY_QUALITY_CONTRACT if value["options"].get("discover_math") else "scientific-quality-3"
+        )
         and value["consumer_eligible"] is False
         and _diagnostic_verdicts(value)
         and _digest(value["source_sha256"])
         and _digest(value["diagnostic_markdown_sha256"])
         and (value["reference_sha256"] is None or _digest(value["reference_sha256"]))
         and _rows(value["pages"], "page dimensions rotation")
-        and _rows(value["regions"], "id page bbox reasons status", "output_range")
+        and _rows(value["regions"], "id page bbox reasons status", "output_range proposal")
+        and valid_discovery(value)
         and _rows(
             value["reference_checks"],
             "id page bbox evidence_type output_ranges status reason",
@@ -168,7 +173,6 @@ def _quality(value) -> bool:
         is any(
             row.get("reconstruction") is not None for row in value["reference_checks"]
         )
-        and _options(value["options"])
         and _provenance(value.get("executable_provenance"))
         and fields(
             value["statistics"],
@@ -227,17 +231,20 @@ def _statistics(value) -> bool:
 
 def _options(value) -> bool:
     if (
-        not fields(value, "image_policy profile reference", "budget reconstruct")
+        not fields(value, "image_policy profile reference", "budget reconstruct discover_math")
         or value["image_policy"] != "omit_strict"
         or type(value["reference"]) is not bool
     ):
         return False
     if value["profile"] == "standard":
-        return "budget" not in value and "reconstruct" not in value
+        return not ({"budget", "reconstruct", "discover_math"} & value.keys())
     budget = value.get("budget")
     return (
         value["profile"] == "scientific"
         and type(value.get("reconstruct")) is bool
+        and ("discover_math" not in value or (
+            value["discover_math"] is True and not value["reference"] and not value["reconstruct"]
+        ))
         and isinstance(budget, dict)
         and budget.keys() == ScientificBudget.__dataclass_fields__.keys()
         and all(type(item) is int and item > 0 for item in budget.values())
