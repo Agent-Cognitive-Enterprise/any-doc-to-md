@@ -8,6 +8,60 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 _(nothing yet)_
 
+## 0.12.4 — 2026-12-03
+
+### Fixed
+
+- Require glibc as well as Linux x86_64 for the PyMuPDF 1.27.2.3
+  native-outline lane; only the `manylinux_2_28_x86_64` wheel was
+  compared. A musl x86_64 install now withholds outline evidence.
+- Add forged-receipt regression coverage for an unmatched closing fence.
+
+## 0.12.3 — 2026-12-03
+
+### Fixed
+
+- Keep the new 1.27.2.3 native-outline lane on the qualified Linux
+  x86_64 platform. The existing 1.27.2.2 gate is unchanged.
+- Add forged-receipt regression coverage for unbalanced fences and
+  missing conclusion relation operands.
+
+## 0.12.2 — 2026-12-03
+
+### Changed
+
+- Support PyMuPDF 1.27.2.3 for native radical outlines alongside
+  1.27.2.2. The Linux x86_64 wheels passed the retained-witness,
+  contour and adversarial comparison. See 0.12.3 for the platform gate.
+
+## 0.12.1 — 2026-12-03
+
+### Fixed
+
+- Reject discovery conclusion receipts whose only relation is nested
+  inside a fraction or group. The writer and v6 field layout are unchanged.
+
+## 0.12.0 — 2026-12-03
+
+0.11.4 was an unpublished review draft. The discovery receipt is now
+`scientific-quality-6`; it retains v5's two proposal boxes and accepts
+only a single leading conclusion marker on a relation. Empty and
+whitespace-only expression bodies are rejected. Older discovery
+contracts are rejected rather than relabelled; ordinary scientific
+receipts remain v3.
+
+### Fixed
+
+- Discovery can join touching parenthesized factors when their nearby
+  body baselines agree even if the printed fences have different baselines.
+- Invalid discovery geometry and full-precision ownership mismatches
+  fail diagnostics before receipt quantisation can hide the error.
+
+### Added
+
+- Discovery-only parsing preserves a visible leading therefore sign on a
+  supported single-line relation. It does not infer a missing marker.
+
 ## 0.11.3 — 2026-12-03
 
 0.11.0, 0.11.1 and 0.11.2 were unpublished review drafts; their changes

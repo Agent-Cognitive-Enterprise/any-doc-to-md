@@ -23,6 +23,7 @@ from anydoc2md.format_converters._pdf_scientific_geometry import (
 )
 from anydoc2md.output_qa.scientific_fraction_evidence import SPATIAL_REFERENCES
 from anydoc2md.output_qa.scientific_discovery import discover_regions
+from anydoc2md.output_qa.scientific_discovery_geometry import validate_page
 from anydoc2md.output_qa.scientific_discovery_receipt import DISCOVERY_QUALITY_CONTRACT
 from anydoc2md.output_qa.scientific_reference import (
     MATH_CONTRACT,
@@ -192,6 +193,8 @@ def _mapped_glyphs(block, index, position):
 
 def _regions(geometry: dict, blocks: list[dict], *, discover=False) -> list[dict]:
     page = geometry["page"]
+    if discover:
+        validate_page(geometry, blocks)
     rows = [
         {key: value for key, value in row.items()
          if key not in {"line_count", "glyphs", "source_sha256", "source_literal"}}

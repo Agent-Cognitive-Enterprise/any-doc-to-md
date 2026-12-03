@@ -310,11 +310,24 @@ python -m pytest -q tests/test_scientific_native_outline.py \
   tests/test_scientific_radical.py
 ```
 
+The Dec 3 Slice 7 comparison qualified the two exact PyMuPDF
+`manylinux_2_28_x86_64` wheels for 1.27.2.2 and 1.27.2.3. It held ADTM
+source and other dependencies constant and compared retained contours,
+transforms, contact, structural verdicts and discovery evidence.
+The comparison does not qualify macOS, Windows or Linux arm64 wheels.
+Starting with ADTM 0.12.3, the newly admitted 1.27.2.3 binding is
+enabled only on Linux x86_64; from 0.12.4 it also requires glibc, because
+only the manylinux wheel was compared. The pre-existing 1.27.2.2 gate is
+unchanged; that does not extend this comparison to other platforms.
+On managed Linux, verify the installed files against the qualified
+wheel before rollout; a platform and version match is not a binary
+attestation.
+
 PRAI's `prai_remote test <host> adtm` preset does not set the variable,
 so a managed host on another binding reports skips, not failures.
 The opt-in retained gate always fails on unsupported bindings. PRAI
-declares `PyMuPDF>=1.26.0`; confirm 1.27.2.2 on each host before relying
-on native radical evidence there.
+declares `PyMuPDF>=1.26.0`; confirm a qualified exact binding on each
+host before relying on native radical evidence there.
 Nested roots and
 mixed fraction/root trees are covered by model tests. No rasterization
 or mathematical OCR is used.

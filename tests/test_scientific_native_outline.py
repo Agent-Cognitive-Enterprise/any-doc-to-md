@@ -35,7 +35,7 @@ def _require_qualified_binding():
     if outline_binding_supported():
         return
     message = (
-        "Native outline evidence requires PyMuPDF 1.27.2.2 with its native device "
+        "Native outline evidence requires a qualified PyMuPDF binding with its native device "
         f"and path walker; found {getattr(fitz, 'VersionBind', None)}, "
         f"device={bool(native._device_base)}, walker={bool(native._walker_base)}"
     )
@@ -250,8 +250,40 @@ def test_binding_drift_skips_by_default_and_fails_when_required(monkeypatch, req
         monkeypatch.delenv(REQUIRE_NATIVE_OUTLINE, raising=False)
     else:
         monkeypatch.setenv(REQUIRE_NATIVE_OUTLINE, required)
-    with pytest.raises(outcome, match="requires PyMuPDF 1.27.2.2 .*found 0.0.0"):
+    with pytest.raises(outcome, match=r"requires a qualified PyMuPDF binding .*found 0\.0\.0"):
         _require_qualified_binding()
+
+
+@pytest.mark.parametrize(("version", "qualified"), [
+    ("1.27.2.2", True), ("1.27.2.3", True),
+    ("1.27.2.1", False), ("1.27.2.4", False), ("1.27.2.30", False),
+])
+def test_native_outline_binding_allowlist_is_exact(monkeypatch, version, qualified):
+    monkeypatch.setattr(fitz, "VersionBind", version)
+    monkeypatch.setattr(native, "_device_base", object())
+    monkeypatch.setattr(native, "_walker_base", object())
+    monkeypatch.setattr(native, "system", lambda: "Linux")
+    monkeypatch.setattr(native, "machine", lambda: "x86_64")
+    monkeypatch.setattr(native, "libc_ver", lambda: ("glibc", "2.39"))
+    assert outline_binding_supported() is qualified
+
+
+@pytest.mark.parametrize(("system", "machine", "libc", "qualified"), [
+    ("Linux", "x86_64", "glibc", True), ("Linux", "aarch64", "glibc", False),
+    ("Linux", "x86_64", "", False),  # musl reports no glibc; only manylinux was compared.
+    ("Darwin", "arm64", "", False), ("Windows", "AMD64", "", False),
+    ("Darwin", "x86_64", "", False),
+])
+def test_new_outline_binding_is_platform_scoped(monkeypatch, system, machine, libc, qualified):
+    monkeypatch.setattr(native, "_device_base", object())
+    monkeypatch.setattr(native, "_walker_base", object())
+    monkeypatch.setattr(native, "system", lambda: system)
+    monkeypatch.setattr(native, "machine", lambda: machine)
+    monkeypatch.setattr(native, "libc_ver", lambda: (libc, "2.39" if libc else ""))
+    monkeypatch.setattr(fitz, "VersionBind", "1.27.2.3")
+    assert outline_binding_supported() is qualified
+    monkeypatch.setattr(fitz, "VersionBind", "1.27.2.2")
+    assert outline_binding_supported()
 
 
 def test_unsupported_binding_withholds_outline(monkeypatch, tmp_path):

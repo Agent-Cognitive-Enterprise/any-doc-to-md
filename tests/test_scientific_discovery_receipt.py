@@ -115,6 +115,8 @@ def _proposal_edit(receipt, edit):
     part = first["proposal"]
     if edit == "v4_contract":
         receipt["contract"] = "scientific-quality-4"
+    elif edit == "v5_contract":
+        receipt["contract"] = "scientific-quality-5"
     elif edit == "v4_float_bounds":
         part["glyph_bounds"] = [[b / 100 for b in box] for box in part.pop("glyph_bounds_cpt")]
     elif edit == "float_cpt":
@@ -147,23 +149,23 @@ def _proposal_edit(receipt, edit):
 
 
 @pytest.mark.parametrize("edit", [
-    "v4_contract", "v4_float_bounds", "float_cpt", "bool_cpt", "missing_box", "box_one_cpt_inward",
+    "v4_contract", "v5_contract", "v4_float_bounds", "float_cpt", "bool_cpt", "missing_box", "box_one_cpt_inward",
     "box_one_cpt_outward", "glyph_one_cpt_outside_0", "glyph_one_cpt_outside_1",
     "glyph_one_cpt_outside_2", "glyph_one_cpt_outside_3", "inverted_glyph", "short_glyph_box",
     "oversized_with_bounds", "bounds_count_mismatch",
 ])
-def test_v5_centipoint_claims_reject_old_or_malformed_coordinates(produced, edit):
+def test_v6_centipoint_claims_reject_old_or_malformed_coordinates(produced, edit):
     receipt = _proposal_edit(deepcopy(produced[0]), edit)
     with pytest.raises(ValueError, match="Invalid strict sidecar"):
         validate_sidecar("scientific-quality.json", receipt)
 
 
-def test_v5_glyph_box_equal_to_proposal_box_is_contained(produced):
+def test_v6_glyph_box_equal_to_proposal_box_is_contained(produced):
     receipt = _proposal_edit(deepcopy(produced[0]), "boundary_glyph")
     validate_sidecar("scientific-quality.json", receipt)
 
 
-def test_v5_oversized_control_is_valid_without_boxes(produced):
+def test_v6_oversized_control_is_valid_without_boxes(produced):
     # Positive control for "oversized_with_bounds": only the kept boxes are wrong.
     receipt = _proposal_edit(deepcopy(produced[0]), "oversized_with_bounds")
     part = next(r for r in receipt["regions"] if "proposal" in r)["proposal"]
@@ -171,9 +173,9 @@ def test_v5_oversized_control_is_valid_without_boxes(produced):
     validate_sidecar("scientific-quality.json", receipt)
 
 
-def test_produced_v5_receipt_uses_outward_integer_boxes(produced):
+def test_produced_v6_receipt_uses_outward_integer_boxes(produced):
     receipt = produced[0]
-    assert receipt["contract"] == "scientific-quality-5"
+    assert receipt["contract"] == "scientific-quality-6"
     for row in (r for r in receipt["regions"] if "proposal" in r):
         part = row["proposal"]
         assert all(type(n) is float or type(n) is int for n in row["bbox"])
@@ -182,3 +184,20 @@ def test_produced_v5_receipt_uses_outward_integer_boxes(produced):
             all(type(n) is int for n in box) and encloses_centipoints(part["box_cpt"], box)
             for box in part["glyph_bounds_cpt"]
         )
+
+
+@pytest.mark.parametrize("expression", [
+    r"$x = \therefore y$", r"$\therefore \therefore x = 2$", r"$x = \therefore\therefore$",
+    r"$\therefore$", r"$\therefore x+1$", r"$\therefore x = 2\quad (y < 0)$",
+    r"$\therefore \frac{x=1}{2}$", r"$\therefore (x=1)$", r"$ $",
+    r"$\therefore x = 2 ($", r"$\therefore = x$", r"$\therefore x =$", r"$\therefore (x] = 1$",
+    r"$\therefore x = 1)$",
+])
+def test_v6_rejects_forged_conclusion_syntax(produced, expression):
+    receipt = deepcopy(produced[0])
+    part = next(r for r in receipt["regions"] if "proposal" in r)["proposal"]
+    part.update(parse_status="parsed_unverified", expression=r"$\therefore \frac{x}{2} = 1$")
+    validate_sidecar("scientific-quality.json", receipt)
+    part["expression"] = expression
+    with pytest.raises(ValueError, match="Invalid strict sidecar"):
+        validate_sidecar("scientific-quality.json", receipt)

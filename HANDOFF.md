@@ -1,11 +1,25 @@
 # HANDOFF
 
 ## Current objective
-Owner decision on the v5 proposal box form, then review and commit of
-ADTM 0.11.3 native discovery in PRAI's submodule at `1517c95`. No
-scientific release or Ludus delivery.
+Controlled managed rollout of ADTM 0.12.4 in PRAI's submodule at
+`cf0efe0`, pending exact plan approval. No scientific release or Ludus delivery.
 
 ## Completed in this session
+- December 3 Slice 9: 1.27.2.3 lane requires glibc; unmatched closing
+  fence receipt tested; macbook/win-box found on unqualified 1.27.2.3.
+- December 3 Slice 8: scoped the 1.27.2.3 gate, checked the Linux
+  installed payload, and covered malformed fenced conclusion receipts.
+- December 3 Slice 7: qualified PyMuPDF 1.27.2.3 alongside 1.27.2.2
+  in isolated environments. All seven retained witnesses and all
+  1,161 frozen-source tests passed on each binding.
+- December 3 Slice 5: documented whitespace-only rejection, rejected
+  nested-only relations after a conclusion marker, added generated-PDF
+  qualifier coverage and supplied ADTM bytes for managed preflight.
+- December 3 Slice 4: versioned discovery as v6; added specific tests
+  for all reviewer guard mutations and fixed evidence scope wording.
+- December 3 Slice 3: improved split-factor and leading conclusion
+  handling; verified full-precision geometry; audited the Siyavula
+  baseline and added OpenStax and BIPM development controls.
 - December 3 Slice 2: v5 discovery receipts with exact outward
   integer-centipoint boxes; measured size, time and RSS; SABRE nits fixed.
 - December 3 Slice 1: corrected the v4 diagnostic veto, tested the
@@ -108,13 +122,28 @@ scientific release or Ludus delivery.
   one unsafe mapping.
 
 ## Current status
-ADTM 0.11.3 draft: 1,124 passed with all seven retained witnesses
-(PyMuPDF 1.27.2.2). PRAI backend: 6,124 passed, 46 skipped, 13 xfailed.
-Discovery receipts are `scientific-quality-5` with integer centipoint
-boxes; the 256-page copy of the sample now fits (6.4 MB), a synthetic
-dense page does not (about 115 pages fit). In-sample scores unchanged
-(25/35 localized, 17/35 exact; one annotator, tuned once). No managed
-sync without rollout approval. Evidence: `docs/progress/20261203.md`, Slice 2.
+ADTM 0.12.4 enables 1.27.2.3 native outlines only on glibc Linux x86_64;
+the existing 1.27.2.2 gate is unchanged. The Linux installed payload
+matches the tested wheel. Slice 7 qualified its existing binding
+after the rollout stopped rather than repinning the host. This is
+not a substitute for running the eventual managed regression.
+The frozen-source qualification passed 1,161 tests and all seven retained
+witnesses on each; contours, transforms, contacts and discovery matched.
+The final 0.12.2 frozen package passed 1,166 tests and fifteen PRAI
+integration tests per binding.
+The 0.12.3 frozen package passed 1,175 tests and fifteen PRAI
+integration tests per binding. All five receipt mutations were caught.
+V6 retains the dual boxes approved in the Dec 3
+“ADTM 0.11.3: APPROVE fixed-point receipt implementation” directive.
+The second in-sample tuning pass measured 17/35 to 21/35 exact on
+Siyavula, with no gain on the scoped OpenStax or BIPM controls.
+This review correction leaves candidate output unchanged there.
+Managed deployment and post-sync tests are NOT VERIFIED. No managed
+dependencies were changed. The refreshed sender requires new plan
+approval. Evidence: `docs/progress/20261203.md`, Slice 8.
+0.12.4 (Slice 9) supersedes the Slice 8 sender: 1,177 passed with
+witnesses on both bindings. macbook and win-box run 1.27.2.3, which is
+unqualified on macOS and Windows.
 
 ADTM 0.10.1 draft: both split orders, a lower continuation, and a
 detached condition are covered without the retained PDF. Readback does
@@ -145,60 +174,15 @@ Reproduction: `/home/user/prai-research-archive/adtm-outline-review-20261202-Mvc
 Managed Linux/macOS/Windows not tested because the unreviewed package
 cannot be deployed under the owner's current sync freeze.
 
-ADTM 0.7.0 draft: 956 local tests passed with both real development
-witnesses opted in. Page 42 emits `\frac{x^{2} + 3x}{x + 3}` in its
-diagnostic receipt only; the LaTeX is not in Markdown. At that point
-the later chain and whole-document fidelity were unverified.
-Evidence: `/home/user/prai-research-archive/adtm-page42-20261201-eACJgwmh`. See `docs/progress/20261201.md`.
-Slice 6 residuals evidence: `/home/user/prai-research-archive/adtm-fraction-residuals-20261201-yrKP1GEi/REPRODUCE.md`.
-Replay follow-up: `/home/user/prai-research-archive/adtm-fraction-replay-20261201-PyylVeUI/REPRODUCE.md`.
-Full PRAI backend: 6,124 passed, 46 skipped, 13 xfailed. This revision
-is unverified on managed macOS/Windows; no live sync.
-Slice F (0.5.3): 835 passed locally and on managed Linux and macOS.
-Windows, default locale: 818 passed, 17 failed, with the same IDs as the
-archived baseline. The earlier environmental failures are resolved.
-
-Slice E (0.5.2): 835 package tests pass locally. The full PRAI backend
-on the final code passed on all four hosts (5954/37/13, 5944/47/13,
-5942/49/13, 5819/172/13). Managed package runs have only environmental
-failures: `sync-code` drops `examples/benchmark-corpus/` (3 tests on
-every host), and Windows without UTF-8 mode fails
-`test_text_integrity_qa`. Otherwise Windows matches its 17-failure
-baseline. See the Nov 30 progress and spec Slice E section.
-
-Slice D ADTM: 789 passed locally, Linux and macOS. Windows 772 passed
-with the same 17 baseline failures. Full backend on the exact final
-source passed on all four hosts; see Nov 30 progress. The installed
-wheel preserves default output and withholds scientific candidates.
-Verified local 106-file evidence seal `0650b1e416bb43c432075335c3d6a05ed5fbbe7c07a69502908b42a1bf9c84a7`.
-
-Slice C: 777 passed local/Linux/macOS package tests; Windows 760 passed
-with the same 17 failure IDs and substantive signatures as the approved
-baseline. See [Slice C qualification](docs/specs/scientific-adversarial-remediation.md)
-for measurement and gate limits. The two historical delivered file pins
-were independently rehashed; historical worker source is still unknown.
-Final PRAI integration passed 15 tests on each host, including local.
-Verified local Slice C seal (766 entries): `3563496f32162a4894e9df170c1851c9965c533b5c33f37a896c0b3ed67334fe`.
-
-Slice B: local 720 passed; remote ADTM package suites not re-run (no
-managed preset); win-box sync failed, see PRAI progress 20261130.
-Local ADTM: 709 passed. Paired managed package runs: Linux and macOS
-709 passed; Windows 692 passed and the same 17 failures as the 665-test
-baseline (648 passed there). Offline wheel build/install and strict cover
-smoke passed. The current scorecard distinguishes diagnostic gates from
-unverified reconstruction, full scientific coverage, and release
-readiness. See the [qualification report](docs/specs/scientific-remediation-slices-1-3.md)
-and [progress](docs/progress/20261130.md) for the evidence.
-The original 0.4.0 local 154-file seal remains unchanged:
-`758ee316ecb25520d3800769f8e94824d3e9cb4139c3df970973f7c8368a7942`.
-The 0.4.1 follow-up's 107-file local seal is `d8847acbd7a57c903bf98b7289cbadaee574df03bdd59578fa9c0177f282f49e`.
-No independent off-host backup verified.
+Older status (0.7.0 and Slices B-F, Nov 30-Dec 1) is recorded in
+`docs/progress/20261129.md`, `20261130.md` and `20261201.md`, including seals.
 
 ## Next step
-Owner decides whether v5 proposal rows keep float `bbox` beside
-`box_cpt` (current) or drop it; then reviews and commits ADTM 0.11.3 and
-updates PRAI's gitlink. Page-level receipt partitioning is a separate
-investigation. Qualification runs need `ADTM_REQUIRE_NATIVE_OUTLINE=1`.
+Re-freeze 0.12.4 and refresh plans, then stop for exact Linux plan
+approval; macbook/win-box need a pin-or-qualify decision. Candidate next scientific
+work: signed numeric powers, units and complete continuation ownership.
+Partitioning is deferred until accuracy improves. Qualification runs
+need `ADTM_REQUIRE_NATIVE_OUTLINE=1`.
 
 ## Important files
 - src/anydoc2md/output_qa/scientific_fixed_point.py
@@ -244,4 +228,4 @@ publication. Before updating PRAI's gitlink, the new ADTM commit must
 be made available by the owner.
 
 ## Last updated
-2026-12-03 05:36 UTC
+2026-12-03 09:10 UTC

@@ -1,5 +1,6 @@
 """Small geometry controls for individual proposal decisions."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -42,6 +43,71 @@ def test_lone_fences_attach_before_tight_close_open_juxtaposition():
     assert row["bbox"] == (6, 12, 47, 22)
     assert row["proposal"]["glyph_count"] == 10
     assert row["proposal"]["expression"] == "$(x + 1)(y - 2)$"
+
+
+@pytest.mark.parametrize("right_baseline", [20, 16])
+def test_staggered_fence_join_depends_on_its_body_baseline(right_baseline):
+    source = [
+        *math_line("(x+1)", 0),
+        glyph(5, "(", (31, 9, 35, 19), 13),
+        *math_line("y-2)", 6, x=35, y=right_baseline),
+    ]
+    rows = proposals(source)
+    if right_baseline == 20:
+        assert len(rows) == 1
+        assert rows[0]["proposal"]["glyph_count"] == len(source)
+    else:
+        assert len(rows) == 2
+
+
+@pytest.mark.parametrize(("opening_y", "bounds", "expected"), [
+    (13, (31, 9, 35, 19), True),
+    (13, (31, 3, 35, 13), False),  # Touching edges are not vertical overlap.
+    (11, (31, 9, 35, 19), False),  # Overlaps, but baseline delta exceeds .85 em.
+])
+def test_staggered_fence_limits_are_independent_of_body_alignment(opening_y, bounds, expected):
+    left = SimpleNamespace(runs=[SimpleNamespace(glyphs=math_line("x+1", 0))])
+    right = SimpleNamespace(runs=[SimpleNamespace(glyphs=math_line("y-2", 8, x=35))])
+    close = glyph(5, ")", (26, 13, 30, 22))
+    opening = glyph(6, "(", bounds, opening_y)
+    assert discovery._same_factor_line(close, opening, left, right) is expected
+
+
+@pytest.mark.parametrize("defect", [None, "duplicate", "uncertain", "raised", "right", "overlap"])
+def test_conclusion_marker_must_be_unique_visible_and_leading(defect):
+    body = math_line("x=2", 1, x=14)
+    marker = glyph(0, "∴", (10, 13, 14, 22))
+    if defect == "right":
+        marker |= {"origin": (26, 20), "bbox": (26, 13, 30, 22)}
+    elif defect == "uncertain":
+        marker["visibility"] = "uncertain"
+    elif defect == "raised":
+        marker["origin"] = (10, 17)
+    elif defect == "duplicate":
+        body[-1]["text"] = "∴"
+    elif defect == "overlap":
+        marker["bbox"] = (10, 13, 14.3, 22)
+    marker["output_range"] = (0, 3)
+    marker["id"] = body[0]["id"][:3] + (-1,)
+    (row,) = proposals([marker, *body])
+    expected = r"$\therefore x = 2$" if defect is None else None
+    assert row["proposal"]["expression"] == expected
+
+
+@pytest.mark.parametrize("feature", ["breaks", "condition"])
+def test_conclusion_refuses_unsupported_chain_features(monkeypatch, feature):
+    body = math_line("x=2", 1, x=14)
+    marker = glyph(0, "∴", (10, 13, 14, 22))
+    geometry = {"drawings": [], "visual_paint": []}
+    box = (10, 13, 26, 22)
+    assert discovery._conclusion([marker, *body], geometry, box) == r"\therefore x = 2"
+    chain = discovery.parse_chain(body, geometry, box)
+    assert chain is not None
+    # Inject the unsupported shape at the parser boundary so the earlier
+    # glyph alignment guard cannot accidentally satisfy this test.
+    changed = replace(chain, **{feature: (1,) if feature == "breaks" else chain})
+    monkeypatch.setattr(discovery, "parse_chain", lambda *_: changed)
+    assert discovery._conclusion([marker, *body], geometry, box) is None
 
 
 @pytest.mark.parametrize("paint_order", ["root-first", "fraction-first"])

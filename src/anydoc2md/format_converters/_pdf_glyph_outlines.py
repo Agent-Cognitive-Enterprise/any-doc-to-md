@@ -4,6 +4,7 @@ import hashlib
 import json
 from collections import defaultdict
 from math import isfinite
+from platform import libc_ver, machine, system
 
 import fitz
 
@@ -25,7 +26,7 @@ from anydoc2md.scientific_budget import ScientificBudget
 _MAX_COMMANDS = 256
 _MAX_GLYPHS = 80
 _MAX_RECHECK_GLYPHS = 2000
-_QUALIFIED_BINDINGS = {"1.27.2.2"}
+_QUALIFIED_BINDINGS = {"1.27.2.2", "1.27.2.3"}
 _ROOT = 0x221A
 _m = getattr(fitz, "mupdf", None)
 _device_base = getattr(pymupdf, "JM_new_texttrace_device", None)
@@ -201,9 +202,15 @@ class _Device(_device_base or object):
 
 
 def outline_binding_supported():
-    return getattr(fitz, "VersionBind", None) in _QUALIFIED_BINDINGS and bool(
-        _device_base and _walker_base
-    )
+    version = getattr(fitz, "VersionBind", None)
+    if version not in _QUALIFIED_BINDINGS or not (_device_base and _walker_base):
+        return False
+    return version != "1.27.2.3" or _qualified_new_binding_platform()
+
+
+def _qualified_new_binding_platform():
+    # Slice 7 compared only the glibc manylinux_2_28 x86_64 wheel.
+    return system() == "Linux" and machine() == "x86_64" and libc_ver()[0] == "glibc"
 
 
 def capture_radicals(page, log, drawings, traces, budget=None):

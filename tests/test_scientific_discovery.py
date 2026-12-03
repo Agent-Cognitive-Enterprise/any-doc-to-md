@@ -101,7 +101,7 @@ def test_oversized_operator_run_abstains_and_later_page_survives(tmp_path):
         page.insert_text((20, 30), "x=2")
         doc.save(source)
     receipt, rows, staged = _run(tmp_path, source)
-    assert receipt["contract"] == "scientific-quality-5"
+    assert receipt["contract"] == "scientific-quality-6"
     result = json.loads((tmp_path / "diagnostic" / "anydoc2md-result.json").read_bytes())
     assert result["selection"]["disqualified"] == {
         "inhouse": "Scientific fidelity unresolved (NOT VERIFIED)",
@@ -134,3 +134,22 @@ def test_native_continuation_and_detached_greater_equal_condition(tmp_path):
     (row,) = rows
     assert _literal(row, staged) == "a=b=c(x≥0)"
     assert row["proposal"]["expression"] == r"$a = b = c\quad (x \ge 0)$"
+
+
+@pytest.mark.parametrize("qualified", [False, True])
+def test_native_therefore_marker_is_preserved_only_without_condition(tmp_path, qualified):
+    source = tmp_path / "conclusion.pdf"
+    with fitz.open() as doc:
+        page = doc.new_page(width=360, height=150)
+        writer, font = fitz.TextWriter(page.rect), fitz.Font("cjk")
+        writer.append((25, 35), "∴ x = 13", font=font, fontsize=10)
+        if qualified:
+            writer.append((95, 35), "(x ≥ 0)", font=font, fontsize=10)
+        writer.write_text(page)
+        doc.save(source)
+    receipt, rows, staged = _run(tmp_path, source)
+    (row,) = rows
+    assert _literal(row, staged) == "∴x=13" + ("(x≥0)" if qualified else "")
+    assert row["proposal"]["expression"] == (None if qualified else r"$\therefore x = 13$")
+    assert receipt["contract"] == "scientific-quality-6"
+    validate_sidecar("scientific-quality.json", receipt)

@@ -810,9 +810,10 @@ Markdown. See the [scientific profile and qualification limits](docs/specs/scien
 `--reconstruct-math --scientific-reference FILE` can add a narrow,
 independently witnessed expression to the scientific quality receipt.
 Native PDF diagnostics support bounded polynomials and stacked
-fractions. On qualified PyMuPDF 1.27.2.2 bindings, witnessed radicals can
-also use embedded-font outlines and verified contour contact with a
-single painted rule. Unsupported bindings or paint withhold structure.
+fractions. On supported PyMuPDF bindings (1.27.2.2, or 1.27.2.3 on
+glibc Linux x86_64), witnessed radicals can also use embedded-font outlines
+and verified contour contact with a single painted rule. Unsupported
+bindings or paint withhold structure.
 The native outline tests skip with an explicit reason on other
 bindings; set `ADTM_REQUIRE_NATIVE_OUTLINE=1` in qualification runs to
 make them fail instead.
@@ -833,8 +834,9 @@ Use `--scientific --no-images --discover-math` to propose native PDF
 formula regions without supplying coordinates. Discovery is experimental
 and cannot be combined with `--scientific-reference` or
 `--reconstruct-math`. Proposals and abstentions are reported in the
-quality receipt (`scientific-quality-5`, with proposal and glyph boxes in
-outward-rounded integer centipoints); they never replace diagnostic
+quality receipt (`scientific-quality-6`, with a full-precision proposal
+box and outward-rounded integer centipoint boxes for the proposal and
+its glyphs); they never replace diagnostic
 text or count as verified reconstruction. On dense PDFs the default
 8 MiB receipt cap can be reached before the 256-page cap; see the
 [discovery limits](docs/specs/scientific-math-discovery.md#receipt-and-limits).

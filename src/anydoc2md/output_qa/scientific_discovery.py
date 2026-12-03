@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from anydoc2md.output_qa.scientific_chain import OPERATORS, SLASH, parse_chain
+from anydoc2md.output_qa.scientific_discovery_geometry import validate_proposal
 from anydoc2md.output_qa.scientific_discovery_runs import CONNECTORS, make_runs
 from anydoc2md.output_qa.scientific_fixed_point import quantise_box
 from anydoc2md.output_qa.scientific_fraction import MAX_GLYPHS, glyph_collision, intersects, parse_spatial, spatial_bar
@@ -96,10 +97,29 @@ def _attach_fences(pieces):
             if i == key or not other.seeded or not 0 <= other.box[0] - part.box[2] <= .22 * em:
                 continue
             first = min((g for r in other.runs for g in r.glyphs), key=lambda g: g["origin"][0])
-            if first["text"] in "([{" and abs(first["origin"][1] - last["origin"][1]) <= .26 * em:
+            if first["text"] in "([{" and _same_factor_line(last, first, part, other):
                 hits.append(i)
         if len(hits) == 1:
             _combine(pieces, [key, hits[0]])
+
+
+def _same_factor_line(close, opening, left, right):
+    em = close["size"]
+    if abs(close["origin"][1] - opening["origin"][1]) <= .26 * em:
+        return True
+    # Use the rightmost letter of the left piece and leftmost letter of
+    # the right piece as a baseline hint. They need not touch the fences.
+    bodies = [
+        sorted((g for r in piece.runs for g in r.glyphs if g["text"].isalpha()), key=lambda g: g["origin"][0])
+        for piece in (left, right)
+    ]
+    a, b = close["bbox"], opening["bbox"]
+    return (
+        abs(close["origin"][1] - opening["origin"][1]) <= .85 * em
+        and max(a[1], b[1]) < min(a[3], b[3])
+        and all(bodies)
+        and abs(bodies[0][-1]["origin"][1] - bodies[1][0]["origin"][1]) <= .17 * em
+    )
 
 
 def _radical(pieces, bar):
@@ -243,6 +263,8 @@ def _model(glyphs, geometry, box, *, textual):
         or any(intersects(box, paint) for _, paint in geometry["visual_paint"])
     ):
         return None
+    if any(g["text"] == "∴" for g in glyphs):
+        return _conclusion(glyphs, geometry, box)
     if any(g["text"] in "=<>≤≥≠" for g in glyphs):
         chain = parse_chain(glyphs, geometry, box)
         if chain is not None:
@@ -257,6 +279,18 @@ def _model(glyphs, geometry, box, *, textual):
         return None
     poly = parse_glyphs(sorted(glyphs, key=lambda g: g["origin"][0]))
     return poly.expression[1:-1] if poly else None
+
+
+def _conclusion(glyphs, geometry, box):
+    mark, *body = sorted(glyphs, key=lambda g: g["bbox"][0])
+    if (
+        mark["text"] != "∴" or mark["visibility"] != "visible" or not body
+        or any(g["text"] == "∴" or g["bbox"][0] < mark["bbox"][2] for g in body)
+        or any(abs(g["origin"][1] - mark["origin"][1]) > .17 * mark["size"] for g in body)
+    ):
+        return None
+    chain = parse_chain(body, geometry, box)
+    return rf"\therefore {chain.latex}" if chain is not None and not chain.breaks and chain.condition is None else None
 
 
 def _panel(path, box, first):
@@ -304,6 +338,8 @@ def _omitted_glyphs(part, glyphs, source):
 
 def _proposal(geometry, part, index, proposals, source):
     glyphs = sorted((g for run in part.runs for g in run.glyphs), key=lambda g: g["id"])
+    pages = geometry["page"]
+    validate_proposal(pages, part.box, glyphs, part.bars)
     oversized = len(glyphs) > MAX_PROPOSAL_GLYPHS
     competing = any(
         other is not part
@@ -319,7 +355,6 @@ def _proposal(geometry, part, index, proposals, source):
     expression = None if reason else _model(
         glyphs, geometry, part.box, textual=any(r.textual for r in part.runs),
     )
-    pages = geometry["page"]
     return {
         "id": f"p{pages}/math{index}", "page": pages, "bbox": part.box,
         "status": "NOT VERIFIED",
